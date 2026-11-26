@@ -31,7 +31,7 @@
     data-column={nameKey}
     aria-colindex={column(nameKey)}
   >
-    <RowName label={row.label} pending={row.flags.pending} {divider} />
+    <RowName label={row.label} staged={row.staged} pending={row.flags.pending} {divider} />
   </div>
   <div class="mf-compact__figure" role="gridcell" data-column="net" aria-colindex={column('net')}>
     {moneyCell(row.total, 'unsigned')}

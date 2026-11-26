@@ -39,7 +39,7 @@
       'mf-table__row--selected': row.flags.selected,
       'mf-table__row--hidden': row.flags.hidden,
       'mf-table__row--divided': divider !== null,
-      'mf-table__row--deleted': 'staged' in row && row.staged?.deleted === true,
+      'mf-table__row--deleted': 'merchant' in row && row.staged?.deleted === true,
     },
   ]}
   role="row"

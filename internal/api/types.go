@@ -154,6 +154,9 @@ type AggregateRow struct {
 	// NetRatio is a Time row's |Net| over the largest |Net| of the whole result, in basis points
 	// and signed like Net. It does not depend on the returned window.
 	NetRatio *int `json:"net_ratio,omitempty" minimum:"-10000" maximum:"10000"`
+	// Staged is the merchant or category label every transaction of the row takes on commit.
+	// It is absent when the row has no such edit, or its transactions do not all take one label.
+	Staged *string `json:"staged,omitempty"`
 }
 
 // Statistics contains exact totals for one currency and scale partition.
@@ -485,6 +488,7 @@ func aggregateRowToWire(row app.WebAggregateRow) AggregateRow {
 		TopCategory: row.Row.TopCategory, TopCategoryPercent: row.Row.TopCategoryPercent,
 		ShareTenths: row.Row.ShareTenths, Flags: flagsToWire(row.Row.Flags),
 		SavingsRateTenths: row.SavingsRateTenths, NetRatio: row.NetRatio,
+		Staged: row.StagedLabel,
 	}
 	if row.Row.Period != nil {
 		period := periodToWire(*row.Row.Period)

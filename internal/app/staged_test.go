@@ -163,3 +163,90 @@ func TestProjectViewWithoutProfileHasNoStagedValues(t *testing.T) {
 		assert.Nil(t, row.Staged)
 	}
 }
+
+// stagedAggregates projects the merchant or category rows and maps each key to its staged label.
+func stagedAggregates(
+	t *testing.T, service *app.Service, dimension domain.Dimension,
+) map[string]*string {
+	t.Helper()
+	session := app.NewSession()
+	if dimension == domain.DimensionCategory {
+		session.CycleGrouping()
+	}
+	projection, err := service.ProjectView(
+		session.ViewState(), app.EmptySelection(), app.WindowRequest{},
+	)
+	require.NoError(t, err)
+	labels := make(map[string]*string, len(projection.AggregateRows))
+	for _, row := range projection.AggregateRows {
+		require.Equal(t, dimension, row.Row.Dimension)
+		labels[row.Row.Key] = row.StagedLabel
+	}
+	return labels
+}
+
+// threeTransactionService adds transaction_c to merchant_a and category_a.
+func threeTransactionService(t *testing.T) *app.Service {
+	t.Helper()
+	committed := replayProfile(t)
+	extra := committed.Transactions[0]
+	extra.ID, extra.ProviderID = "transaction_c", "provider-c"
+	committed.Transactions = append(committed.Transactions, extra)
+	require.NoError(t, committed.Validate())
+	profile := newMemoryProfile(t, 5)
+	profile.snapshot.Committed = committed
+	service, err := app.NewProfileService(t.Context(), profile)
+	require.NoError(t, err)
+	return service
+}
+
+func TestProjectViewStagedLabelOnGroupedRowsAllMovingTogether(t *testing.T) {
+	label := func(value string) *string { return &value }
+	t.Run("merchant rename", func(t *testing.T) {
+		service := threeTransactionService(t)
+		stagedMutate(t, service, app.ActionEditMerchant, "transaction_a",
+			app.EditInput{Scope: app.EditScopeEntity, Label: "Renamed Merchant"})
+		assert.Equal(t, map[string]*string{
+			"merchant_a": label("Renamed Merchant"), "merchant_b": nil,
+		}, stagedAggregates(t, service, domain.DimensionMerchant))
+	})
+	t.Run("category of every transaction", func(t *testing.T) {
+		service := threeTransactionService(t)
+		for _, id := range []string{"transaction_a", "transaction_c"} {
+			stagedMutate(t, service, app.ActionEditCategory, id,
+				app.EditInput{Scope: app.EditScopeTransactions, DestinationID: "category_b"})
+		}
+		assert.Equal(t, map[string]*string{
+			"category_a": label("Category B"), "category_b": nil,
+		}, stagedAggregates(t, service, domain.DimensionCategory))
+	})
+}
+
+func TestProjectViewStagedLabelAbsentWhenGroupedRowDoesNotMoveTogether(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		edits func(t *testing.T, service *app.Service)
+	}{
+		{"one of two transactions moves", func(t *testing.T, service *app.Service) {
+			stagedMutate(t, service, app.ActionEditCategory, "transaction_a",
+				app.EditInput{Scope: app.EditScopeTransactions, DestinationID: "category_b"})
+		}},
+		{"one moves and the other is deleted", func(t *testing.T, service *app.Service) {
+			stagedMutate(t, service, app.ActionEditCategory, "transaction_a",
+				app.EditInput{Scope: app.EditScopeTransactions, DestinationID: "category_b"})
+			stagedMutate(t, service, app.ActionDeleteTransaction, "transaction_c", app.EditInput{})
+		}},
+		{"both are only hidden", func(t *testing.T, service *app.Service) {
+			stagedMutate(t, service, app.ActionToggleHidden, "transaction_a", app.EditInput{})
+			stagedMutate(t, service, app.ActionToggleHidden, "transaction_c", app.EditInput{})
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service := threeTransactionService(t)
+			test.edits(t, service)
+			labels := stagedAggregates(t, service, domain.DimensionCategory)
+			require.Contains(t, labels, "category_a")
+			assert.Nil(t, labels["category_a"])
+		})
+	}
+}

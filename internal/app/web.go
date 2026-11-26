@@ -126,6 +126,9 @@ type WebAggregateRow struct {
 	// NetRatio is a Time row's |Net| ÷ the largest |Net| of the whole result in basis points,
 	// signed like Net. Nil for other rows.
 	NetRatio *int
+	// StagedLabel is the merchant or category every transaction of the row takes on commit;
+	// nil when they keep, split, or delete their value.
+	StagedLabel *string
 }
 
 // WebProjection is the complete renderer-neutral output for one browser row window.
@@ -353,6 +356,7 @@ func (service *Service) projectRows(
 		return err
 	}
 	projection.AggregateRows = aggregateWindow(result.AggregateRows, projection.Window)
+	service.decorateStagedAggregates(projection.State.Current, projection.AggregateRows)
 	decorateNetRatios(projection.AggregateRows, result.AggregateRows)
 	if err = decorateSavingsRates(projection.AggregateRows); err != nil {
 		return err
