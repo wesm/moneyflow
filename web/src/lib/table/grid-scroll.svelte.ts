@@ -256,34 +256,37 @@ export class GridScroll {
 
   #reveal(index: number): void {
     const source = this.#source
-    // In a short window the charts scroll away above the table; bring the table back into view.
-    if (source.scroller) revealInBody(source.scroller)
+    const { rowHeight } = source
     const gridTop = source.grid?.offsetTop ?? 0
     const port = { scrollTop: source.scrollTop, viewport: source.viewport, gridTop }
-    let next = revealScrollTop(index, { ...port, rowHeight: source.rowHeight })
-    if (next === source.scrollTop) return
-    if (source.scroller) {
-      source.scroller.scrollTop = next
-      // The browser may round or clamp it; its scroll event reports what it kept.
-      next = source.scroller.scrollTop
+    let next = revealScrollTop(index, { ...port, rowHeight })
+    if (next !== source.scrollTop) {
+      if (source.scroller) {
+        source.scroller.scrollTop = next
+        // The browser may round or clamp it; its scroll event reports what it kept.
+        next = source.scroller.scrollTop
+      }
+      this.#ownTop = next
+      source.scrollTop = next
     }
-    this.#ownTop = next
-    source.scrollTop = next
+    // In a short window the charts scroll away above the table; bring the row back into view.
+    const rowBottom = gridTop + rowHeight * (index + 2) - next
+    if (source.scroller) revealInBody(source.scroller, rowBottom)
   }
 }
 
 /**
  * Scrolls the workspace body, which holds the banners and charts above the table, just enough to
- * show the table's scroller. Unlike `scrollIntoView`, it scrolls nothing outside the body: a host
- * page around the views keeps its scroll position.
+ * show the table's scroller from its top down to `rowBottom` inside it: the header and the cursor
+ * row. A body that shows them already stays, so the charts above keep their place. Unlike
+ * `scrollIntoView`, it scrolls nothing outside the body: a host page keeps its scroll position.
  */
-function revealInBody(scroller: HTMLElement): void {
+function revealInBody(scroller: HTMLElement, rowBottom: number): void {
   const body = scroller.closest<HTMLElement>('.mf-workspace-body')
   if (!body) return
   const port = body.getBoundingClientRect().top + body.clientTop
-  const box = scroller.getBoundingClientRect()
-  const top = box.top - port
-  const bottom = box.bottom - port
+  const top = scroller.getBoundingClientRect().top - port
+  const bottom = top + Math.min(rowBottom, scroller.clientHeight)
   if (top < 0) body.scrollTop += top
   else if (bottom > body.clientHeight) body.scrollTop += Math.min(top, bottom - body.clientHeight)
 }

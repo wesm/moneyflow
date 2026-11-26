@@ -307,10 +307,40 @@ test('j scrolls inside the views and leaves a scrolling host page where it is', 
   expect(await body.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
 
   const first = await activeRowIndex(page)
-  await page.keyboard.press('j')
-  await expect.poll(() => activeRowIndex(page), { timeout: 0 }).toBe(first + 1)
-  // The views scroll their own body to show the table; the host page stays where it is.
+  // Ten rows down, past the rows the body shows below the charts.
+  for (let step = 0; step < 10; step++) await page.keyboard.press('j')
+  await expect.poll(() => activeRowIndex(page), { timeout: 0 }).toBe(first + 10)
+  // The views scroll their own body to show the cursor row; the host page stays where it is.
   expect(await page.evaluate(() => scrollY)).toBe(0)
   expect(await body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
-  expect(await visibleRowIndexes(page)).toContain(first + 1)
+  expect(await visibleRowIndexes(page)).toContain(first + 10)
+})
+
+test('a window just short of the charts and the table keeps the charts in place', async ({
+  page,
+  server,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openMoneyflow(page, server)
+  await expect(page.locator('.mf-kpis').getByText('Income', { exact: true })).toBeVisible()
+  // The window height that leaves the table 40 px short of its minimum, so the body scrolls.
+  const short = await workspace(page).evaluate((scroller) => {
+    const body = scroller.closest<HTMLElement>('.mf-workspace-body')!
+    const above = scroller.getBoundingClientRect().top - body.getBoundingClientRect().top
+    // The table's minimum height, 16rem.
+    const minimum = 16 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+    return Math.round(innerHeight - body.clientHeight + above + minimum - 40)
+  })
+  await page.setViewportSize({ width: 1440, height: short })
+  await openMoneyflow(page, server)
+  await expect(page.locator('.mf-kpis').getByText('Income', { exact: true })).toBeVisible()
+  const body = page.locator('.mf-workspace-body')
+  expect(await body.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
+  const first = await activeRowIndex(page)
+  expect(await visibleRowIndexes(page)).toContain(first)
+  // The cursor row shows already, so nothing scrolls the charts away.
+  expect(await body.evaluate((element) => element.scrollTop)).toBe(0)
+  await page.keyboard.press('j')
+  await expect.poll(() => activeRowIndex(page), { timeout: 0 }).toBe(first + 1)
+  expect(await body.evaluate((element) => element.scrollTop)).toBe(0)
 })
