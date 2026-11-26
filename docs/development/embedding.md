@@ -364,8 +364,10 @@ including `--edge-highlight`, `--shadow-raised`, `--shadow-sunken`, `--shadow-pa
   workspace loads opens once the first view and the provider write status have loaded.
 - Without `chrome`, the workspace adds no `main` landmark and no banner. It is a region named
   "Moneyflow workspace", and its command bar is a region named "View controls". Provider status
-  sits in a strip above the status line, and so do pending edits while there are edits, a redo or
-  a provider write to show. The status line leaves out the profile revision.
+  sits in a strip above the status line. The status line shows pending edits, with their Review
+  and write buttons, while there are edits, a redo or a provider write to show. It keeps its
+  height either way, so the table does not resize as edits come and go. The status line leaves
+  out the profile revision.
 - Answer `onamazonimport` with `MoneyflowSetup`, `provider="amazon"`, the profile's ID, and the
   settings it received as `amazonSettings`.
 

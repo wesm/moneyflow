@@ -6,7 +6,7 @@
   import RefreshDialog from './RefreshDialog.svelte'
   import CommandBar from './shell/CommandBar.svelte'
   import LoadingSidebar from './shell/LoadingSidebar.svelte'
-  import PendingCard from './shell/PendingCard.svelte'
+  import PendingActions from './shell/PendingActions.svelte'
   import ShellAnnouncements from './shell/ShellAnnouncements.svelte'
   import ShellCommandBar from './shell/ShellCommandBar.svelte'
   import ShellOverlays from './shell/ShellOverlays.svelte'
@@ -84,8 +84,11 @@
   const charts = new ChartState({ compact: () => compact.current, pushScope })
   const write = $derived(writeProgress(controller.providerWrite.state.status))
   const lastWrite = $derived(writeSaved(controller.providerWrite.state))
-  /** Without the sidebar, the pending card shows only while it has something to report. */
-  const pendingCard = $derived.by(() => {
+  /**
+   * Inside a host page, the status line shows the pending edits only while they have something to
+   * report. It keeps its height either way, so the table never resizes as edits come and go.
+   */
+  const pendingShown = $derived.by(() => {
     const pending = controller.editing.state.pending
     return pending.active_operations > 0 || pending.inactive_operations > 0 || !!write || lastWrite
   })
@@ -304,6 +307,19 @@
   })
 </script>
 
+{#snippet embeddedPendingActions()}
+  {#if projection}
+    <PendingActions
+      pending={controller.editing.state.pending}
+      reviewAvailable={availableCapabilities(projection).has('changes.review')}
+      {write}
+      {lastWrite}
+      onreview={() => local('edit.review')}
+      onwrite={() => overlays.open('write')}
+    />
+  {/if}
+{/snippet}
+
 <!-- Pointer users have the grid's keys; keyboard users never leave focus on the page body. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="app-shell" inert={refreshing} onclick={keepFocus}>
@@ -356,21 +372,9 @@
       </div>
     </svelte:element>
     <ShellAnnouncements {controller} />
-    {#if !chrome && projection && (pendingCard || hasProviderStatus(projection.profile_kind))}
+    {#if !chrome && projection && hasProviderStatus(projection.profile_kind)}
       <div class="mf-workspace-status">
-        {#if pendingCard}
-          <PendingCard
-            pending={controller.editing.state.pending}
-            reviewAvailable={availableCapabilities(projection).has('changes.review')}
-            {write}
-            {lastWrite}
-            onreview={() => local('edit.review')}
-            onwrite={() => overlays.open('write')}
-          />
-        {/if}
-        {#if hasProviderStatus(projection.profile_kind)}
-          <ProviderStatus controller={controller.provider} {onreconnect} />
-        {/if}
+        <ProviderStatus controller={controller.provider} {onreconnect} />
       </div>
     {/if}
     <StatusLine
@@ -380,9 +384,10 @@
       connection={connectionState(controller.problem, controller.loading)}
       revision={chrome && projection ? controller.editing.state.revision.toString(10) : undefined}
       {activity}
-      pending={!projection || sidebarFooter || !chrome
+      pending={!projection || sidebarFooter || (!chrome && !pendingShown)
         ? undefined
         : pendingText(controller.editing.state.pending)}
+      pendingActions={!chrome && projection ? embeddedPendingActions : undefined}
       compact={compact.current}
       onretry={() => void controller.retry()}
     />

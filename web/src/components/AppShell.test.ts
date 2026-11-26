@@ -1484,10 +1484,15 @@ describe('AppShell inside a host page', () => {
     expect(screen.getByRole('region', { name: 'Moneyflow workspace' })).not.toBeNull()
     const pending = screen.getAllByText(/1 pending/)
     expect(pending).toHaveLength(1)
-    expect(pending[0]?.closest('.mf-workspace-status')).not.toBeNull()
+    // The status line holds the pending edits, so they never take room from the table.
+    expect(statusLine().contains(pending[0]!)).toBe(true)
+    expect(
+      within(statusLine()).getByRole('button', { name: 'Review pending changes' }),
+    ).not.toBeNull()
+    expect(document.querySelector('.mf-workspace-status')).toBeNull()
   })
 
-  it('offers the last finished write from its pending card while nothing is pending', async () => {
+  it('offers the last finished write from the status line while nothing is pending', async () => {
     const idle = stubController()
     const finished = {
       version: '1',
@@ -1516,14 +1521,13 @@ describe('AppShell inside a host page', () => {
     }
     render(AppShell, { controller, chrome: false })
 
-    const strip = document.querySelector<HTMLElement>('.mf-workspace-status')!
-    await fireEvent.click(within(strip).getByRole('button', { name: 'Last write' }))
+    await fireEvent.click(within(statusLine()).getByRole('button', { name: 'Last write' }))
     expect(
       await appears(() => screen.queryByRole('dialog', { name: 'Monarch write status' })),
     ).not.toBeNull()
   })
 
-  it('shows the pending card only while it has edits, a redo or a write', async () => {
+  it('shows pending edits only while they have edits, a redo or a write', async () => {
     const idle = stubController()
     const pending = (active: number, inactive: number) => ({
       ...idle,

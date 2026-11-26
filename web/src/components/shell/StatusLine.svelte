@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Button, KbdBadge, StatusBar, StatusDot } from '@kenn-io/kit-ui'
+  import type { Snippet } from 'svelte'
 
   import type { KeyHint } from '../../lib/shell/key-hints'
   import { status, type Connection } from '../../lib/shell/status.svelte'
@@ -16,6 +17,8 @@
     activity?: string | undefined
     /** Pending text, given when the sidebar card is not showing it. */
     pending?: string | undefined
+    /** Buttons that act on the pending edits, such as Review, shown after the pending text. */
+    pendingActions?: Snippet | undefined
     /**
      * Phone width: the pending text takes the hint area, which has no keyboard to hint at, and
      * the profile revision is left out so the pending text fits.
@@ -24,7 +27,16 @@
     onretry: () => void
   }
 
-  let { hints, connection, revision, activity, pending, compact = false, onretry }: Props = $props()
+  let {
+    hints,
+    connection,
+    revision,
+    activity,
+    pending,
+    pendingActions,
+    compact = false,
+    onretry,
+  }: Props = $props()
   let slow = $state(false)
   const shown = $derived(connection === 'updating' && !slow ? 'connected' : connection)
   /** A notice takes the hint area, over any activity, until it clears. */
@@ -44,6 +56,7 @@
   <span class="mf-status-line__pending" role="status" aria-label="Pending profile changes"
     >{pending}</span
   >
+  {@render pendingActions?.()}
 {/snippet}
 
 <div class="mf-status-line">

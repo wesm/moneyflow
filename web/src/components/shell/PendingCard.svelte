@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Button, Card, KbdBadge } from '@kenn-io/kit-ui'
+  import { Card } from '@kenn-io/kit-ui'
 
+  import PendingActions from './PendingActions.svelte'
   import type { PendingSummary } from '../../lib/api/client'
-  import { focusClicked } from '../../lib/shell/focus'
   import { pendingParts } from '../../lib/shell/pending'
 
   interface Props {
@@ -37,34 +37,7 @@
   </p>
   {#if waiting || write || showsLastWrite}
     <div class="mf-pending-card__actions">
-      {#if waiting}
-        <Button
-          size="sm"
-          ariaLabel="Review pending changes"
-          disabled={!reviewAvailable}
-          onclick={(event) => {
-            focusClicked(event)
-            onreview()
-          }}>Review{#snippet trailing()}<KbdBadge keys={['w']} />{/snippet}</Button
-        >
-      {/if}
-      {#if write}
-        <Button
-          size="sm"
-          onclick={(event) => {
-            focusClicked(event)
-            onwrite()
-          }}>Write {write.completed}/{write.total}</Button
-        >
-      {:else if showsLastWrite}
-        <Button
-          size="sm"
-          onclick={(event) => {
-            focusClicked(event)
-            onwrite()
-          }}>Last write</Button
-        >
-      {/if}
+      <PendingActions {pending} {reviewAvailable} {write} {lastWrite} {onreview} {onwrite} />
     </div>
   {/if}
 </Card>
