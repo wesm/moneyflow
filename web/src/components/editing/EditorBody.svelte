@@ -103,12 +103,15 @@
   async function stage(): Promise<void> {
     if (!stageable) return
     if (!valid) return queue.request({ text: draft.text, scope: draft.scope })
-    // Choosing the category the target already has changes nothing.
-    if (current !== undefined && match?.label === current) return oncancel()
-    if (preview && BigInt(preview.revision) !== controller.state.revision) {
+    // A change since the editor opened, such as another session's import, can move transactions
+    // into what it edits that its count line never named.
+    const revision = controller.state.revision
+    if (BigInt(view.revision) !== revision || (preview && BigInt(preview.revision) !== revision)) {
       error = 'The profile changed. Reopen this editor to review affected transactions.'
       return
     }
+    // Choosing the category the target already has changes nothing.
+    if (current !== undefined && match?.label === current) return oncancel()
     submitting = true
     error = ''
     const intent = editorIntent({

@@ -438,6 +438,25 @@ describe('EditorBody', () => {
     expect(editing.submit).not.toHaveBeenCalled()
   })
 
+  it('refuses a category change once the profile moves on after the editor opened', async () => {
+    const editing = testEditingController()
+    const { input, onstage, oncancel } = setup({
+      kind: 'category',
+      projection: uncategorized,
+      controller: editing,
+    })
+    await categoryList()
+    editing.state.revision = 2n
+    await type(input, 'example')
+    await fireEvent.keyDown(input, { key: 'Enter' })
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The profile changed. Reopen this editor to review affected transactions.',
+    )
+    expect(editing.submit).not.toHaveBeenCalled()
+    expect(onstage).not.toHaveBeenCalled()
+    expect(oncancel).not.toHaveBeenCalled()
+  })
+
   it('cancels on one Escape while the category list shows and nothing is typed', async () => {
     const { input, oncancel } = setup({ kind: 'category' })
     await categoryList()
