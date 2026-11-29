@@ -343,4 +343,9 @@ test('a window just short of the charts and the table keeps the charts in place'
   await page.keyboard.press('j')
   await expect.poll(() => activeRowIndex(page), { timeout: 0 }).toBe(first + 1)
   expect(await body.evaluate((element) => element.scrollTop)).toBe(0)
+
+  // A selection's bar opens at the table's bottom, below the fold, so the body brings it up.
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('region', { name: 'Selection' })).toBeInViewport({ ratio: 1 })
+  expect(await visibleRowIndexes(page)).toContain(first + 1)
 })
