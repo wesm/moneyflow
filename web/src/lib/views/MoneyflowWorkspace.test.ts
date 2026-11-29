@@ -1329,6 +1329,28 @@ describe('MoneyflowWorkspace', () => {
       return { viewState, workspace, listening: viewState.listeners.size }
     }
 
+    it('checks write status each second only while a write is on its way', async () => {
+      await shown()
+      const checks = () => paths.filter((path) => path.endsWith('/provider/write-status')).length
+
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(checks()).toBe(0)
+
+      // A write another tab started shows at the next minute's status check.
+      write = { ...writing, actions: [] }
+      await vi.advanceTimersByTimeAsync(50_000)
+      const found = checks()
+      expect(found).toBeGreaterThan(0)
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(checks()).toBe(found + 3)
+
+      write = idle
+      await vi.advanceTimersByTimeAsync(1_000)
+      const finished = checks()
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(checks()).toBe(finished)
+    })
+
     it('starts over for another profile, and the first profile hears no more', async () => {
       const { viewState, workspace, listening } = await shown()
 
