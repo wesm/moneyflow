@@ -520,6 +520,29 @@ describe('FinanceGrid', () => {
     expect(events.ontoggle).not.toHaveBeenCalled()
   })
 
+  it('shows a grouped row the name its whole group moves to, in every row layout', () => {
+    for (const compact of [false, true]) {
+      const { unmount } = render(FinanceGrid, {
+        projection: grouped({
+          aggregate_rows: [
+            testAggregateRow({
+              staged: 'Renamed Merchant',
+              flags: { selected: false, hidden: false, pending: true },
+            }),
+          ],
+        }),
+        cursorIndex: 0,
+        compact,
+        ...callbacks(),
+      })
+      const row = screen.getByRole('row', { name: /Renamed Merchant/ })
+      const name = row.querySelector('.mf-table__name')!
+      expect(name.querySelector('s')?.textContent).toBe('Example Merchant')
+      expect(within(name as HTMLElement).getByLabelText('Pending edits')).not.toBeNull()
+      unmount()
+    }
+  })
+
   it('shows staged merchant and category values inline and strikes a staged deletion', () => {
     const template = testProjection().detail_rows![0]!
     render(FinanceGrid, {

@@ -40,7 +40,8 @@ export function shownText(row: TableRow, key: ColumnKey, dimension: string): str
     if (key === 'account') return row.account
     return ''
   }
-  if (key === 'name' || key === 'period') return row.label
+  if (key === 'name') return staged(row.label, row.staged)
+  if (key === 'period') return row.label
   if (key === 'context') return contextCell(row, dimension)
   return ''
 }

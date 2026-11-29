@@ -125,6 +125,26 @@ describe('ColumnSizer', () => {
     expect(sizer.rows('v=1 1', [make()], merchantColumns, 'merchant')).toBe(first)
   })
 
+  it('counts a grouped row’s staged name as the old and new names the cell shows', () => {
+    const others = ['Example Merchant A', 'Example Merchant B', 'Example Merchant C']
+    const rows = [...others, 'Example Merchant D', 'Example Merchant E'].map((label) =>
+      testAggregateRow({ identity: label, label }),
+    )
+    const renamed = testAggregateRow({
+      identity: 'renamed',
+      label: 'Cafe',
+      staged: 'Corner Cafe and Bakery',
+    })
+    const grouped = testProjection({
+      detail_rows: null,
+      aggregate_rows: [...rows, renamed],
+      view: { ...testProjection().view, mode: 'aggregate', grouping: 'merchant' },
+    })
+    const sized = new ColumnSizer().rows('v=1 1', [grouped], columnsFor(grouped), 'merchant')
+    // "Cafe → Corner Cafe and Bakery" draws wider than every plain name.
+    expect(ids(sized)).toContain('renamed')
+  })
+
   it('sizes a grouped view by its row names and Context labels', () => {
     const names = ['Example Merchant A', 'Example Merchant B', 'Example Merchant C']
     const long = [...names, 'Example Merchant D', 'Example Merchant E'].map((label) =>

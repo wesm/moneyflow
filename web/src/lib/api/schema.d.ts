@@ -766,6 +766,7 @@ export interface components {
       savings_rate_tenths?: number
       /** Format: int64 */
       share_tenths: number
+      staged?: string
       top_category?: string
       /** Format: int64 */
       top_category_percent?: number

@@ -30,7 +30,7 @@
 {#each columns as column (column.key)}
   <div class={cellClass(column)} role="gridcell" data-column={column.key}>
     {#if column.key === 'name'}
-      <RowName label={row.label} pending={row.flags.pending} {divider} />
+      <RowName label={row.label} staged={row.staged} pending={row.flags.pending} {divider} />
     {:else if column.key === 'context'}
       <span class="mf-table__muted">{contextCell(row, dimension)}</span>
     {:else if column.key === 'count'}

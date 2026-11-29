@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Button, KbdBadge, StatusBar, StatusDot } from '@kenn-io/kit-ui'
+  import type { Snippet } from 'svelte'
 
   import type { KeyHint } from '../../lib/shell/key-hints'
   import { status, type Connection } from '../../lib/shell/status.svelte'
@@ -16,15 +17,27 @@
     activity?: string | undefined
     /** Pending text, given when the sidebar card is not showing it. */
     pending?: string | undefined
+    /** Buttons that act on the pending edits, such as Review, shown after the pending text. */
+    pendingActions?: Snippet | undefined
     /**
      * Phone width: the pending text takes the hint area, which has no keyboard to hint at, and
-     * the profile revision is left out so the pending text fits.
+     * the profile revision is left out so the pending text fits. The pending buttons stay on the
+     * right, so a notice that covers the text leaves them in reach.
      */
     compact?: boolean
     onretry: () => void
   }
 
-  let { hints, connection, revision, activity, pending, compact = false, onretry }: Props = $props()
+  let {
+    hints,
+    connection,
+    revision,
+    activity,
+    pending,
+    pendingActions,
+    compact = false,
+    onretry,
+  }: Props = $props()
   let slow = $state(false)
   const shown = $derived(connection === 'updating' && !slow ? 'connected' : connection)
   /** A notice takes the hint area, over any activity, until it clears. */
@@ -40,7 +53,7 @@
   })
 </script>
 
-{#snippet pendingStatus()}
+{#snippet pendingText()}
   <span class="mf-status-line__pending" role="status" aria-label="Pending profile changes"
     >{pending}</span
   >
@@ -60,7 +73,7 @@
           {#if activity}
             <span class="mf-status-line__activity">{activity}</span>
           {:else if compact}
-            {#if pending}{@render pendingStatus()}{/if}
+            {#if pending}{@render pendingText()}{/if}
           {:else}
             {#each hints as hint (hint.key)}
               <span class="mf-status-line__hint"><KbdBadge keys={[hint.key]} />{hint.label}</span>
@@ -71,7 +84,10 @@
     {/snippet}
     {#snippet right()}
       <span class="mf-status-line__state">
-        {#if pending && !compact}{@render pendingStatus()}{/if}
+        {#if pending}
+          {#if !compact}{@render pendingText()}{/if}
+          {@render pendingActions?.()}
+        {/if}
         <span class="mf-status-line__connection">
           {#if shown === 'updating'}
             <StatusDot status="working" label="" animated />Updating…

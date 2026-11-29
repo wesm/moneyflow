@@ -60,6 +60,8 @@ components:
         share_tenths:
           format: int64
           type: integer
+        staged:
+          type: string
         top_category:
           type: string
         top_category_percent:

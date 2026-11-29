@@ -47,7 +47,7 @@
       {:else if column.key === 'context'}
         <span class="mf-table__muted">{contextCell(row, dimension)}</span>
       {:else if column.key === 'name' || column.key === 'period'}
-        <RowName label={row.label} pending={row.flags.pending} {divider} />
+        <RowName label={row.label} staged={row.staged} pending={row.flags.pending} {divider} />
       {/if}
     </div>
   {/each}
