@@ -1177,3 +1177,27 @@ test('a phone row keeps its figures inside the row and cuts long text with an el
     }
   }
 })
+
+test('drilling in and back out moves nothing above the table', async ({ page, server }) => {
+  await page.setViewportSize({ width: 1100, height: 800 })
+  await openMoneyflow(page, server)
+  const grid = page.getByRole('grid', { name: 'Financial results' })
+  const tiles = page.locator('.mf-kpi')
+  await expect(tiles.first()).toBeVisible()
+  const layout = async () => ({
+    grid: (await grid.boundingBox())!.y,
+    tiles: await tiles.evaluateAll((all) => all.map((tile) => tile.getBoundingClientRect().x)),
+  })
+  const top = await layout()
+
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('radiogroup', { name: 'Break down by' })).toBeVisible()
+  await expect(page.locator('.mf-kpi').getByText('Avg per transaction')).toBeVisible()
+  const drilled = await layout()
+  expect(drilled.grid).toBe(top.grid)
+  expect(drilled.tiles).toEqual(top.tiles)
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('radiogroup', { name: 'Break down by' })).toHaveCount(0)
+  expect(await layout()).toEqual(top)
+})

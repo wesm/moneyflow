@@ -225,9 +225,12 @@
     border-bottom: 1px solid var(--border-default);
     background: var(--bg-surface);
   }
+  /* Two rows at every width: where you are, then the view controls. Each row keeps the height
+     of a control whether or not it holds one, so drilling in or out never moves the page. */
   .mf-command-bar__leading {
     min-width: 0;
-    flex: 1 1 auto;
+    min-height: var(--kit-control-height, 24px);
+    flex: 1 1 100%;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -235,6 +238,7 @@
   }
   .mf-command-bar__controls {
     min-width: 0;
+    min-height: var(--kit-control-height, 24px);
     margin-left: auto;
     display: flex;
     flex-wrap: wrap;
@@ -1377,16 +1381,17 @@
     display: grid;
     gap: var(--space-1);
   }
+  /* Equal columns, so a tile's value never pushes the tiles after it sideways. */
   .mf-kpis__tiles {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--space-4) var(--space-8);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    align-items: end;
+    gap: var(--space-4) var(--space-6);
     margin: 0;
   }
   .mf-kpi {
     display: grid;
-    min-width: 6.5rem;
+    min-width: 0;
   }
   .mf-kpi > * {
     margin: 0;

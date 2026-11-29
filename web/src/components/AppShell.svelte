@@ -353,7 +353,11 @@
         onfocusgrid={focusGrid}
       />
     {:else}
-      <CommandBar banner={chrome}>{#snippet leading()}{/snippet}</CommandBar>
+      <!-- Empty rows of the loaded bar's height, so the first view does not move the page. -->
+      <CommandBar banner={chrome}>
+        {#snippet leading()}{/snippet}
+        {#snippet center()}{/snippet}
+      </CommandBar>
     {/if}
     <svelte:element
       this={chrome ? 'main' : 'section'}
