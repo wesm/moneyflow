@@ -385,9 +385,7 @@ describe('ReviewDrawer in review mode', () => {
 
     await fireEvent.keyDown(drawer, { key: 'Enter' })
     await fireEvent.keyDown(drawer, { key: 'Enter' })
-    await fireEvent.click(
-      screen.getByRole('button', { name: /^Commit reviewed changes(?: Enter)?$/ }),
-    )
+    await fireEvent.click(screen.getByRole('button', { name: /^Committing…(?: Enter)?$/ }))
     expect(editing.commit).toHaveBeenCalledTimes(1)
     request.settle(false)
     await request.promise
@@ -396,6 +394,25 @@ describe('ReviewDrawer in review mode', () => {
     // A rejected commit can be tried again.
     await fireEvent.keyDown(drawer, { key: 'Enter' })
     expect(editing.commit).toHaveBeenCalledTimes(2)
+  })
+
+  it('says Committing… on the focused Commit while the request runs', async () => {
+    const request = deferred()
+    const editing = testEditingController({ commit: vi.fn(() => request.promise) })
+    setup({ editing })
+    const button = await loaded()
+    await fireEvent.keyDown(button, { key: 'Enter' })
+    expect(button.textContent).toContain('Committing…')
+    expect(screen.getByRole('button', { name: /^Committing…(?: Enter)?$/ })).toBe(button)
+    expect(document.activeElement).toBe(button)
+
+    request.settle(false)
+    await request.promise
+    await tick()
+    expect(screen.getByRole('button', { name: /^Commit reviewed changes(?: Enter)?$/ })).toBe(
+      button,
+    )
+    expect(document.activeElement).toBe(button)
   })
 
   it('stays open when its write needs the user before the commit request returns', async () => {
