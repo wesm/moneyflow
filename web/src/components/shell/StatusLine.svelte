@@ -21,7 +21,8 @@
     pendingActions?: Snippet | undefined
     /**
      * Phone width: the pending text takes the hint area, which has no keyboard to hint at, and
-     * the profile revision is left out so the pending text fits.
+     * the profile revision is left out so the pending text fits. The pending buttons stay on the
+     * right, so a notice that covers the text leaves them in reach.
      */
     compact?: boolean
     onretry: () => void
@@ -52,11 +53,10 @@
   })
 </script>
 
-{#snippet pendingStatus()}
+{#snippet pendingText()}
   <span class="mf-status-line__pending" role="status" aria-label="Pending profile changes"
     >{pending}</span
   >
-  {@render pendingActions?.()}
 {/snippet}
 
 <div class="mf-status-line">
@@ -73,7 +73,7 @@
           {#if activity}
             <span class="mf-status-line__activity">{activity}</span>
           {:else if compact}
-            {#if pending}{@render pendingStatus()}{/if}
+            {#if pending}{@render pendingText()}{/if}
           {:else}
             {#each hints as hint (hint.key)}
               <span class="mf-status-line__hint"><KbdBadge keys={[hint.key]} />{hint.label}</span>
@@ -84,7 +84,10 @@
     {/snippet}
     {#snippet right()}
       <span class="mf-status-line__state">
-        {#if pending && !compact}{@render pendingStatus()}{/if}
+        {#if pending}
+          {#if !compact}{@render pendingText()}{/if}
+          {@render pendingActions?.()}
+        {/if}
         <span class="mf-status-line__connection">
           {#if shown === 'updating'}
             <StatusDot status="working" label="" animated />Updating…

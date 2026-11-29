@@ -1492,6 +1492,19 @@ describe('AppShell inside a host page', () => {
     expect(document.querySelector('.mf-workspace-status')).toBeNull()
   })
 
+  it('keeps Review on a phone while a notice takes the pending text’s place', async () => {
+    onTestFinished(stubMedia(phoneMedia))
+    onTestFinished(() => status.clear())
+    render(AppShell, { controller: stubController(), chrome: false })
+    status.notify('Hidden 1 transaction · Undo u')
+    await tick()
+
+    expect(within(statusLine()).getByText('Hidden 1 transaction · Undo u')).not.toBeNull()
+    expect(
+      within(statusLine()).getByRole('button', { name: 'Review pending changes' }),
+    ).not.toBeNull()
+  })
+
   it('offers the last finished write from the status line while nothing is pending', async () => {
     const idle = stubController()
     const finished = {
