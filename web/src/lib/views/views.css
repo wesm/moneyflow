@@ -232,7 +232,7 @@
     min-height: var(--kit-control-height, 24px);
     flex: 1 1 100%;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-3) var(--space-6);
   }
@@ -252,12 +252,13 @@
     display: contents;
   }
 
+  /* One line, so a long name or a deep trail cannot add a row; names end in an ellipsis. */
   .mf-breadcrumbs {
     min-width: 0;
   }
   .mf-breadcrumbs ol {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-1) var(--space-2);
     margin: 0;
@@ -266,15 +267,23 @@
     font-size: var(--font-size-sm);
   }
   .mf-breadcrumbs li {
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: var(--space-2);
   }
   .mf-breadcrumbs__separator {
+    flex: none;
     color: var(--text-muted);
   }
+  .mf-breadcrumbs__current,
+  .mf-breadcrumbs__link {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .mf-breadcrumbs__current {
-    overflow-wrap: break-word;
     color: var(--text-primary);
     font-weight: var(--font-weight-semibold);
   }
@@ -287,7 +296,6 @@
     color: var(--text-secondary);
     font: inherit;
     text-align: start;
-    overflow-wrap: break-word;
     cursor: pointer;
   }
   .mf-breadcrumbs__link:hover {
@@ -299,6 +307,7 @@
     outline-offset: -2px;
   }
   .mf-break-down {
+    flex: none;
     display: flex;
     align-items: center;
     gap: var(--space-3);
@@ -1384,7 +1393,7 @@
   /* Equal columns, so a tile's value never pushes the tiles after it sideways. */
   .mf-kpis__tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
     align-items: end;
     gap: var(--space-4) var(--space-6);
     margin: 0;
@@ -1400,7 +1409,9 @@
     color: var(--text-secondary);
     font-size: var(--font-size-xs);
   }
+  /* Amounts to ±999 million fit a column; a longer one wraps instead of covering the next tile. */
   .mf-kpi__value {
+    overflow-wrap: anywhere;
     color: var(--text-primary);
     font-family: var(--font-mono);
     font-size: var(--font-size-xl);
