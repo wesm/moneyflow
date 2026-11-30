@@ -9,7 +9,6 @@
 
   import AppShell from '../../components/AppShell.svelte'
   import { createMoneyflowClient } from '../api/client'
-  import { writeUnderWay } from '../controller/provider-write'
   import { createViewController, type ViewController } from '../controller/view-controller.svelte'
   import type { ViewStateAdapter } from '../controller/view-state'
   import { navItems } from '../shell/nav-items'
@@ -185,13 +184,10 @@
     window.addEventListener('focus', recheck)
     document.addEventListener('visibilitychange', visible)
     const statusInterval = window.setInterval(pollProvider, 60_000)
-    // A write this tab starts hands over its status at once. One started elsewhere shows at the
-    // next focus or minute's check, so with no write under way there is nothing to follow.
     const writeStatusInterval = window.setInterval(() => {
       if (
         document.visibilityState === 'visible' &&
-        controller.projection?.profile_kind !== 'amazon' &&
-        writeUnderWay(controller.providerWrite.state)
+        controller.projection?.profile_kind !== 'amazon'
       ) {
         void controller.providerWrite.poll().catch(() => undefined)
       }

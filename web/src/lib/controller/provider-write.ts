@@ -80,14 +80,6 @@ export function writeNeedsUser(state: ProviderWriteState): boolean {
 }
 
 /**
- * Whether the server reports a write under way, in any phase, including one that waits for the
- * user. Only then is its status worth checking every second.
- */
-export function writeUnderWay(state: ProviderWriteState): boolean {
-  return Boolean(state.status?.phase)
-}
-
-/**
  * Whether the last write finished and the server still reports its result. The result lasts
  * until the next revision, such as a new edit, clears its completion time.
  */
