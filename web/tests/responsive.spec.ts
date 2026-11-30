@@ -1177,3 +1177,112 @@ test('a phone row keeps its figures inside the row and cuts long text with an el
     }
   }
 })
+
+test('drilling in and back out moves nothing above the table', async ({ page, server }) => {
+  await page.setViewportSize({ width: 1100, height: 800 })
+  await openMoneyflow(page, server)
+  const grid = page.getByRole('grid', { name: 'Financial results' })
+  const tiles = page.locator('.mf-kpi')
+  await expect(tiles.first()).toBeVisible()
+  const layout = async () => ({
+    grid: (await grid.boundingBox())!.y,
+    tiles: await tiles.evaluateAll((all) => all.map((tile) => tile.getBoundingClientRect().x)),
+  })
+  const top = await layout()
+
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('radiogroup', { name: 'Break down by' })).toBeVisible()
+  await expect(page.locator('.mf-kpi').getByText('Avg per transaction')).toBeVisible()
+  const drilled = await layout()
+  expect(drilled.grid).toBe(top.grid)
+  expect(drilled.tiles).toEqual(top.tiles)
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('radiogroup', { name: 'Break down by' })).toHaveCount(0)
+  expect(await layout()).toEqual(top)
+})
+
+test('a deep drill trail stays on one line, so the page does not move', async ({
+  page,
+  server,
+}) => {
+  await page.setViewportSize({ width: 700, height: 800 })
+  await openMoneyflow(page, server)
+  const grid = page.getByRole('grid', { name: 'Financial results' })
+  const trail = page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem')
+  const bar = page.getByRole('region', { name: 'View controls' })
+  await expect(grid).toBeVisible()
+  const gridTop = (await grid.boundingBox())!.y
+  const barHeight = (await bar.boundingBox())!.height
+
+  await page.keyboard.press('Enter')
+  await page
+    .getByRole('radiogroup', { name: 'Break down by' })
+    .getByRole('radio', { name: 'Category' })
+    .click()
+  await expect(trail).toHaveCount(3)
+  await expect(page.getByRole('columnheader', { name: 'Category', exact: true })).toBeVisible()
+  const category = await cell(await activeRow(page), 'name').innerText()
+  await grid.focus()
+  await page.keyboard.press('Enter')
+  await expect(trail.last()).toHaveText(`› ${category}`)
+
+  expect((await bar.boundingBox())!.height).toBe(barHeight)
+  expect((await grid.boundingBox())!.y).toBe(gridTop)
+})
+
+test('a KPI amount too long for its column wraps instead of covering the next tile', async ({
+  page,
+  server,
+}) => {
+  await page.route('**/view/insights', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    const scope = body.summary?.kpis?.scope
+    if (scope)
+      Object.assign(scope, { in: '0', out: '-9223372036854775807', net: '-9223372036854775807' })
+    await route.fulfill({ response, json: body })
+  })
+  await page.setViewportSize({ width: 1100, height: 800 })
+  await openMoneyflow(page, server)
+  const values = page.locator('.mf-kpi__value')
+  await expect(values.nth(1)).toHaveText('-92,233,720,368,547,758.07')
+  const boxes = await page.locator('.mf-kpi').evaluateAll((tiles) =>
+    tiles.map((tile) => {
+      const value = tile.querySelector('.mf-kpi__value')!
+      return {
+        left: tile.getBoundingClientRect().left,
+        valueRight: value.getBoundingClientRect().left + value.scrollWidth,
+      }
+    }),
+  )
+  for (let index = 0; index + 1 < boxes.length; index++) {
+    expect(boxes[index]!.valueRight).toBeLessThanOrEqual(boxes[index + 1]!.left)
+  }
+})
+
+test('a drill from a searched view keeps the KPI tiles where they were', async ({
+  page,
+  server,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await openMoneyflow(page, server)
+  await page.keyboard.press('/')
+  await page.keyboard.type('a')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/[?&]q=a/)
+  const grid = page.getByRole('grid', { name: 'Financial results' })
+  const tiles = page.locator('.mf-kpi')
+  await expect(tiles.getByText('Savings rate')).toBeVisible()
+  const layout = async () => ({
+    grid: (await grid.boundingBox())!.y,
+    tiles: await tiles.evaluateAll((all) =>
+      all.map((tile) => [tile.getBoundingClientRect().x, tile.getBoundingClientRect().y]),
+    ),
+  })
+  const top = await layout()
+
+  await page.keyboard.press('Enter')
+  await expect(tiles.getByText('Avg per transaction')).toBeVisible()
+  expect(await layout()).toEqual(top)
+})

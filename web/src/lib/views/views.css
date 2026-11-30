@@ -225,16 +225,20 @@
     border-bottom: 1px solid var(--border-default);
     background: var(--bg-surface);
   }
+  /* Two rows at every width: where you are, then the view controls. Each row keeps the height
+     of a control whether or not it holds one, so drilling in or out never moves the page. */
   .mf-command-bar__leading {
     min-width: 0;
-    flex: 1 1 auto;
+    min-height: var(--kit-control-height, 24px);
+    flex: 1 1 100%;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-3) var(--space-6);
   }
   .mf-command-bar__controls {
     min-width: 0;
+    min-height: var(--kit-control-height, 24px);
     margin-left: auto;
     display: flex;
     flex-wrap: wrap;
@@ -248,12 +252,13 @@
     display: contents;
   }
 
+  /* One line, so a long name or a deep trail cannot add a row; names end in an ellipsis. */
   .mf-breadcrumbs {
     min-width: 0;
   }
   .mf-breadcrumbs ol {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-1) var(--space-2);
     margin: 0;
@@ -262,15 +267,23 @@
     font-size: var(--font-size-sm);
   }
   .mf-breadcrumbs li {
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: var(--space-2);
   }
   .mf-breadcrumbs__separator {
+    flex: none;
     color: var(--text-muted);
   }
+  .mf-breadcrumbs__current,
+  .mf-breadcrumbs__link {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .mf-breadcrumbs__current {
-    overflow-wrap: break-word;
     color: var(--text-primary);
     font-weight: var(--font-weight-semibold);
   }
@@ -283,7 +296,6 @@
     color: var(--text-secondary);
     font: inherit;
     text-align: start;
-    overflow-wrap: break-word;
     cursor: pointer;
   }
   .mf-breadcrumbs__link:hover {
@@ -295,6 +307,7 @@
     outline-offset: -2px;
   }
   .mf-break-down {
+    flex: none;
     display: flex;
     align-items: center;
     gap: var(--space-3);
@@ -1377,16 +1390,17 @@
     display: grid;
     gap: var(--space-1);
   }
+  /* Equal columns, so a tile's value never pushes the tiles after it sideways. */
   .mf-kpis__tiles {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--space-4) var(--space-8);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+    align-items: end;
+    gap: var(--space-4) var(--space-6);
     margin: 0;
   }
   .mf-kpi {
     display: grid;
-    min-width: 6.5rem;
+    min-width: 0;
   }
   .mf-kpi > * {
     margin: 0;
@@ -1395,7 +1409,9 @@
     color: var(--text-secondary);
     font-size: var(--font-size-xs);
   }
+  /* Amounts to ±999 million fit a column; a longer one wraps instead of covering the next tile. */
   .mf-kpi__value {
+    overflow-wrap: anywhere;
     color: var(--text-primary);
     font-family: var(--font-mono);
     font-size: var(--font-size-xl);

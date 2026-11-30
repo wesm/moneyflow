@@ -65,12 +65,20 @@ describe('kpiTiles', () => {
     expect(tile(tiles, 'net').value).toBe('0.00')
   })
 
-  it('shows the savings rate, negative too, only when the server sends one', () => {
+  it('shows the savings rate, negative too, and a dash where the server sends none', () => {
     expect(tile(kpiTiles(entry({ savings_rate_tenths: -125 }), 'vs Aug'), 'savings').value).toBe(
       '-12.5%',
     )
-    const keys = kpiTiles(entry({}), 'vs Aug').map((candidate) => candidate.key)
-    expect(keys).toEqual(['income', 'spending', 'net', 'transactions'])
+    // A search or a period without income has no rate; the tile stays, so a drill moves nothing.
+    const tiles = kpiTiles(entry({}), 'vs Aug')
+    expect(tiles.map((candidate) => candidate.key)).toEqual([
+      'income',
+      'spending',
+      'net',
+      'savings',
+      'transactions',
+    ])
+    expect(tile(tiles, 'savings')).toMatchObject({ label: 'Savings rate', value: '—' })
   })
 
   it('shows Avg per transaction in place of the savings rate inside a drill', () => {

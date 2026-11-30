@@ -19,10 +19,17 @@
       <li>
         {#if index > 0}<span class="mf-breadcrumbs__separator" aria-hidden="true">›</span>{/if}
         {#if crumb.depth === undefined}
-          <span class="mf-breadcrumbs__current" aria-current="page">{crumb.label}</span>
+          <span class="mf-breadcrumbs__current" aria-current="page" title={crumb.label}>
+            {crumb.label}
+          </span>
         {:else}
           {@const depth = crumb.depth}
-          <button class="mf-breadcrumbs__link" type="button" onclick={() => onback(depth)}>
+          <button
+            class="mf-breadcrumbs__link"
+            type="button"
+            title={crumb.label}
+            onclick={() => onback(depth)}
+          >
             {crumb.label}
           </button>
         {/if}
