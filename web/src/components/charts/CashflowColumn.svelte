@@ -86,9 +86,9 @@
         />
       {/if}
     </svg>
-    <span class="mf-cashflow__tick" aria-hidden="true" style:translate={`${tick.offset}px`}
-      >{tick.text}</span
-    >
+    <span class="mf-cashflow__tick" aria-hidden="true" style:translate={`${tick.offset}px`}>
+      {tick.text}
+    </span>
   </button>
   {#if described && row}
     <span {id} class="kit-sr-only">{row.label}, in {row.in}, out {row.out}</span>

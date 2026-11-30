@@ -38,9 +38,14 @@
     {row.amount.display}
   </div>
   <div class="mf-compact__meta">
-    <span class="mf-compact__date" role="gridcell" data-column="date" aria-colindex={column('date')}
-      >{row.date}</span
+    <span
+      class="mf-compact__date"
+      role="gridcell"
+      data-column="date"
+      aria-colindex={column('date')}
     >
+      {row.date}
+    </span>
     <span
       class="mf-compact__text"
       role="gridcell"
@@ -53,8 +58,10 @@
       class="mf-compact__text"
       role="gridcell"
       data-column="account"
-      aria-colindex={column('account')}>{row.account}</span
+      aria-colindex={column('account')}
     >
+      {row.account}
+    </span>
     <span
       class="mf-compact__flags"
       role="gridcell"

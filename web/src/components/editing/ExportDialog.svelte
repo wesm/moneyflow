@@ -125,15 +125,17 @@
     {/if}
   </div>
   {#snippet footer()}
-    <Button type="button" disabled={running && !exportState.canCancel} onclick={close}
-      >{running && exportState.canCancel ? 'Cancel export' : 'Close'}</Button
-    ><Button
+    <Button type="button" disabled={running && !exportState.canCancel} onclick={close}>
+      {running && exportState.canCancel ? 'Cancel export' : 'Close'}
+    </Button><Button
       type="button"
       tone="info"
       surface="solid"
       disabled={running || exportState.count === 0}
-      onclick={() => void execute()}>{running ? 'Exporting…' : 'Export'}</Button
+      onclick={() => void execute()}
     >
+      {running ? 'Exporting…' : 'Export'}
+    </Button>
   {/snippet}
 </Modal>
 

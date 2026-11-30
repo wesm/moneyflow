@@ -142,8 +142,10 @@
                 tick.end && 'mf-calendar__tick--end',
                 !shown[index] && 'mf-calendar__tick--hidden',
               ]}
-              style:grid-column-start={tick.column + 1}>{tick.label}</span
+              style:grid-column-start={tick.column + 1}
             >
+              {tick.label}
+            </span>
           {/each}
         </div>
         <div class="mf-calendar__rows" aria-hidden="true">

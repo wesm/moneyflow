@@ -26,8 +26,10 @@
         onclick={(event) => {
           focusClicked(event)
           onstatus()
-        }}>Status{#snippet trailing()}<KbdBadge keys={['w']} />{/snippet}</Button
+        }}
       >
+        Status{#snippet trailing()}<KbdBadge keys={['w']} />{/snippet}
+      </Button>
     </div>
   </Card>
 </div>

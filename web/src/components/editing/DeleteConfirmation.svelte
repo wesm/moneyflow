@@ -35,7 +35,9 @@
       tone="danger"
       surface="solid"
       disabled={submitting}
-      onclick={onconfirm}>Stage deletion</Button
+      onclick={onconfirm}
     >
+      Stage deletion
+    </Button>
   </div>
 </Modal>

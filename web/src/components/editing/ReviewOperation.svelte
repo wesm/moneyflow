@@ -51,10 +51,10 @@
     <span class="mf-review-op__label">{operation.label}</span>
     <span class="mf-review-op__count">{transactionCount(total)}</span>
     {#if operation.before || operation.after}
-      <span class="mf-review-op__change"
-        >{#if operation.before}<s>{operation.before}</s>{/if} →
-        <span class="mf-staged">{operation.after || '—'}</span></span
-      >
+      <span class="mf-review-op__change">
+        {#if operation.before}<s>{operation.before}</s>{/if} →
+        <span class="mf-staged">{operation.after || '—'}</span>
+      </span>
     {/if}
   </button>
   {#if expanded && total}
@@ -71,17 +71,18 @@
             {@const change = reviewRowChange(operation, target)}
             <tr>
               <td>{target.date}</td>
-              <td
-                ><StagedValue committed={target.merchant} staged={after(change, 'merchant')} />
+              <td>
+                <StagedValue committed={target.merchant} staged={after(change, 'merchant')} />
                 {#if change?.field === 'visibility'}<StagedValue
                     committed={change.before}
                     staged={change.after}
-                  />{:else if target.hidden}<Chip size="xs" tone="muted" uppercase={false}
-                    >Hidden</Chip
-                  >{/if}</td
-              >
-              <td><StagedValue committed={target.category} staged={after(change, 'category')} /></td
-              >
+                  />{:else if target.hidden}<Chip size="xs" tone="muted" uppercase={false}>
+                    Hidden
+                  </Chip>{/if}
+              </td>
+              <td>
+                <StagedValue committed={target.category} staged={after(change, 'category')} />
+              </td>
               <td class="mf-review-op__amount">{target.amount.display} {target.amount.currency}</td>
             </tr>
           {/each}
@@ -92,9 +93,9 @@
       {:else if remaining}
         <p class="mf-review-op__more">
           <span class="mf-quiet">{transactionCount(remaining)} not shown</span>
-          <Button size="sm" onclick={showMore}
-            >Show {Math.min(reviewTargetPage, remaining)} more</Button
-          >
+          <Button size="sm" onclick={showMore}>
+            Show {Math.min(reviewTargetPage, remaining)} more
+          </Button>
         </p>
       {/if}
     </div>

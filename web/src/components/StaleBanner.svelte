@@ -45,8 +45,10 @@
               disabled={(notice.manualWaits && notice.retryAt !== undefined) ||
                 capability?.available !== true}
               title={capability?.reason}
-              onclick={() => void controller.refresh()}>Refresh</Button
+              onclick={() => void controller.refresh()}
             >
+              Refresh
+            </Button>
           {/if}
         </div>
       </div>

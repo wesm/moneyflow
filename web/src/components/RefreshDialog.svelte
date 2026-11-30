@@ -146,24 +146,26 @@
           {#snippet trailing()}<KbdBadge keys={['Esc']} />{/snippet}
         </Button>
       {:else if unchecked}
-        <Button class="mf-refresh__focus" onclick={() => controller.continueStale()}
-          >{continueLabel}</Button
-        >
+        <Button class="mf-refresh__focus" onclick={() => controller.continueStale()}>
+          {continueLabel}
+        </Button>
       {:else if view === 'stopping'}
         <Button disabled label="Stopping…" />
       {:else if view === 'failed' || view === 'reconnect'}
         <Button onclick={() => controller.continueStale()}>{continueLabel}</Button>
         {#if view === 'reconnect' && onreconnect}
-          <Button class="mf-refresh__focus" tone="info" surface="solid" onclick={reconnect}
-            >Reconnect</Button
-          >
+          <Button class="mf-refresh__focus" tone="info" surface="solid" onclick={reconnect}>
+            Reconnect
+          </Button>
         {:else}
           <Button
             class="mf-refresh__focus"
             tone="info"
             surface="solid"
-            onclick={() => void controller.refresh(dialog?.completeHistory === true)}>Retry</Button
+            onclick={() => void controller.refresh(dialog?.completeHistory === true)}
           >
+            Retry
+          </Button>
         {/if}
       {:else if view === 'confirmation'}
         <Button label="Cancel" onclick={() => controller.dismissConfirmation()}>

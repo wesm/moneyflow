@@ -74,24 +74,29 @@
         tone="info"
         surface="solid"
         onclick={() => void controller.resume()}
-        >{status.reason === 'provider_write_outcome_unknown'
-          ? 'Check and resume'
-          : 'Resume'}</Button
-      >{/if}
+      >
+        {status.reason === 'provider_write_outcome_unknown' ? 'Check and resume' : 'Resume'}
+      </Button>{/if}
     {#if controller.can('reconcile')}<Button
         tone="danger"
-        onclick={() => void controller.reconcile()}>Stop and reconcile</Button
-      >{/if}
+        onclick={() => void controller.reconcile()}
+      >
+        Stop and reconcile
+      </Button>{/if}
     {#if controller.can('confirm')}<Button
         tone="danger"
         surface="solid"
-        onclick={() => void controller.confirm()}>Confirm reconciliation</Button
-      >{/if}
+        onclick={() => void controller.confirm()}
+      >
+        Confirm reconciliation
+      </Button>{/if}
     {#if controller.can('reconnect') && onreconnect}<Button
         tone="info"
         surface="solid"
-        onclick={onreconnect}>Reconnect {providerName}</Button
-      >{/if}
+        onclick={onreconnect}
+      >
+        Reconnect {providerName}
+      </Button>{/if}
   </div>
 {/if}
 

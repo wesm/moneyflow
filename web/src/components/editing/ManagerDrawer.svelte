@@ -190,8 +190,9 @@
             size="sm"
             disabled={!catalog || !canStart(action, source)}
             onclick={() => start(action)}
-            >{ACTION_LABELS[action]}{#snippet trailing()}<KbdBadge keys={[key]} />{/snippet}</Button
           >
+            {ACTION_LABELS[action]}{#snippet trailing()}<KbdBadge keys={[key]} />{/snippet}
+          </Button>
         {/each}
       </div>
       {#if error}<p class="editing-error" role="alert">{error}</p>{/if}

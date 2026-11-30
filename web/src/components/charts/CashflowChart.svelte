@@ -165,8 +165,10 @@
       class="mf-cashflow__ruler"
       aria-hidden="true"
       bind:this={ruler}
-      bind:offsetWidth={rulerWidth}>Jan 2026</span
+      bind:offsetWidth={rulerWidth}
     >
+      Jan 2026
+    </span>
     {#if width > 0}
       <svg class="mf-cashflow__lines" {width} height={drawn} aria-hidden="true">
         <line class="mf-cashflow__zero" x2={width} y1={geometry.zeroY} y2={geometry.zeroY} />

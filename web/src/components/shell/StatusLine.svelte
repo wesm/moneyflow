@@ -54,9 +54,9 @@
 </script>
 
 {#snippet pendingText()}
-  <span class="mf-status-line__pending" role="status" aria-label="Pending profile changes"
-    >{pending}</span
-  >
+  <span class="mf-status-line__pending" role="status" aria-label="Pending profile changes">
+    {pending}
+  </span>
 {/snippet}
 
 <div class="mf-status-line">
@@ -67,8 +67,10 @@
           class="mf-status-line__notice"
           role="status"
           aria-label="Notice"
-          title={status.notice || undefined}>{status.notice}</span
+          title={status.notice || undefined}
         >
+          {status.notice}
+        </span>
         {#if !noticed}
           {#if activity}
             <span class="mf-status-line__activity">{activity}</span>
