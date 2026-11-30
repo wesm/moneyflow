@@ -18,6 +18,7 @@ export interface KpiTile {
  * The KPI strip's tiles for an insights entry, following the spec's Metrics table. Changes show
  * only with a comparison label, so All shows none. A drill shows Avg per transaction in place of
  * the savings rate; the server omits the average when no transaction is visible, which shows `—`.
+ * Every view has five tiles, so drilling in or out never adds or removes one.
  */
 export function kpiTiles(entry: InsightsEntry, comparisonLabel: string | undefined): KpiTile[] {
   const { scale, summary } = entry.response
@@ -60,6 +61,9 @@ export function kpiTiles(entry: InsightsEntry, comparisonLabel: string | undefin
     const average = kpis.average_per_transaction
     const value = average === undefined ? '—' : unsignedZero(money(average))
     tiles.push({ key: 'average', label: 'Avg per transaction', value })
+  } else {
+    // No rate for a search or a period without income; the tile stays so a drill moves nothing.
+    tiles.push({ key: 'savings', label: 'Savings rate', value: '—' })
   }
   const counts = [
     scope.hidden_count > 0 ? `${count(scope.hidden_count)} hidden` : '',

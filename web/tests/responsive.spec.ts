@@ -1260,3 +1260,29 @@ test('a KPI amount too long for its column wraps instead of covering the next ti
     expect(boxes[index]!.valueRight).toBeLessThanOrEqual(boxes[index + 1]!.left)
   }
 })
+
+test('a drill from a searched view keeps the KPI tiles where they were', async ({
+  page,
+  server,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await openMoneyflow(page, server)
+  await page.keyboard.press('/')
+  await page.keyboard.type('a')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/[?&]q=a/)
+  const grid = page.getByRole('grid', { name: 'Financial results' })
+  const tiles = page.locator('.mf-kpi')
+  await expect(tiles.getByText('Savings rate')).toBeVisible()
+  const layout = async () => ({
+    grid: (await grid.boundingBox())!.y,
+    tiles: await tiles.evaluateAll((all) =>
+      all.map((tile) => [tile.getBoundingClientRect().x, tile.getBoundingClientRect().y]),
+    ),
+  })
+  const top = await layout()
+
+  await page.keyboard.press('Enter')
+  await expect(tiles.getByText('Avg per transaction')).toBeVisible()
+  expect(await layout()).toEqual(top)
+})
