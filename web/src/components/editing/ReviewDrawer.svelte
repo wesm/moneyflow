@@ -41,8 +41,11 @@
   /** True until the first review loads. An Enter before then commits once it has. */
   let initialLoad = true
   let commitRequested = false
-  /** True while a commit runs, and for good once one is accepted, so Enter commits once. */
-  let committing = false
+  /**
+   * True while a commit runs, and for good once one is accepted, so Enter commits once. Commit
+   * says so, and stays enabled so that it keeps the keyboard focus.
+   */
+  let committing = $state(false)
   /** Why the last commit request failed or the server refused it. */
   let error = $state('')
   let mounted = true
@@ -151,8 +154,14 @@
         surface="solid"
         disabled={review.state.reviewedRevision === undefined}
         onclick={() => void commit()}
-        >Commit reviewed changes{#snippet trailing()}<KbdBadge keys={['Enter']} />{/snippet}</Button
       >
+        <!-- Both labels hold their place, so the button keeps its width while a commit runs. -->
+        <span class="mf-review__commit-label">
+          <span aria-hidden={committing}>Commit reviewed changes</span>
+          <span aria-hidden={!committing}>Committing…</span>
+        </span>
+        {#snippet trailing()}<KbdBadge keys={['Enter']} />{/snippet}
+      </Button>
     {:else}
       <Button onclick={onclose}>Close</Button>
     {/if}
@@ -165,6 +174,15 @@
     gap: var(--space-6);
     padding: var(--space-6);
     font-size: var(--font-size-md);
+  }
+  .mf-review__commit-label {
+    display: inline-grid;
+  }
+  .mf-review__commit-label > span {
+    grid-area: 1 / 1;
+  }
+  .mf-review__commit-label > [aria-hidden='true'] {
+    visibility: hidden;
   }
   .mf-review__heading {
     margin: 0 0 var(--space-4);
