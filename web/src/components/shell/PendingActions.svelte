@@ -29,8 +29,10 @@
     onclick={(event) => {
       focusClicked(event)
       onreview()
-    }}>Review{#snippet trailing()}<KbdBadge keys={['w']} />{/snippet}</Button
+    }}
   >
+    Review{#snippet trailing()}<KbdBadge keys={['w']} />{/snippet}
+  </Button>
 {/if}
 {#if write}
   <Button
@@ -38,14 +40,18 @@
     onclick={(event) => {
       focusClicked(event)
       onwrite()
-    }}>Write {write.completed}/{write.total}</Button
+    }}
   >
+    Write {write.completed}/{write.total}
+  </Button>
 {:else if showsLastWrite}
   <Button
     size="sm"
     onclick={(event) => {
       focusClicked(event)
       onwrite()
-    }}>Last write</Button
+    }}
   >
+    Last write
+  </Button>
 {/if}

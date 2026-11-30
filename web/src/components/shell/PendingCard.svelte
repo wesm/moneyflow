@@ -31,9 +31,9 @@
     role="status"
     aria-label="Pending profile changes"
   >
-    <span class="mf-pending-card__title">{parts[0]}</span><span class="kit-sr-only"
-      >{separator}</span
-    ><span class="mf-pending-card__detail">{parts.slice(1).join(separator)}</span>
+    <span class="mf-pending-card__title">{parts[0]}</span><span class="kit-sr-only">
+      {separator}
+    </span><span class="mf-pending-card__detail">{parts.slice(1).join(separator)}</span>
   </p>
   {#if waiting || write || showsLastWrite}
     <div class="mf-pending-card__actions">

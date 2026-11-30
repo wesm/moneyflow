@@ -37,9 +37,9 @@
     {moneyCell(row.total, 'unsigned')}
   </div>
   <div class="mf-compact__meta mf-compact__meta--count">
-    <span role="gridcell" data-column="count" aria-colindex={column('count')}
-      >{row.count} {row.count === 1 ? 'txn' : 'txns'}</span
-    >
+    <span role="gridcell" data-column="count" aria-colindex={column('count')}>
+      {`${row.count} ${row.count === 1 ? 'txn' : 'txns'}`}
+    </span>
   </div>
   {#if mixed}
     <span class="mf-compact__flow" role="gridcell" data-column="in" aria-colindex={column('in')}>

@@ -145,8 +145,10 @@
             tone="info"
             surface="solid"
             disabled={controller.state.phase === 'uploading'}
-            onclick={() => void importFiles()}>Import</Button
+            onclick={() => void importFiles()}
           >
+            Import
+          </Button>
         </div>
       {:else if controller.state.phase === 'importing'}
         <h1 id="amazon-import-title">Importing order history</h1>

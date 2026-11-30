@@ -120,10 +120,12 @@
       >
         <div class="duplicate-grid__header" role="row">
           <span role="columnheader">Group</span><span role="columnheader">Date</span><span
-            role="columnheader">Merchant</span
-          ><span role="columnheader">Category</span><span role="columnheader">Account</span><span
-            role="columnheader">Amount</span
+            role="columnheader"
           >
+            Merchant
+          </span><span role="columnheader">Category</span><span role="columnheader">
+            Account
+          </span><span role="columnheader">Amount</span>
         </div>
         {#each rows as row, index (row.target.identity)}
           <div
@@ -141,12 +143,13 @@
               information = true
             }}
           >
-            <span role="gridcell">{row.group_number}</span><span role="gridcell">{row.date}</span
-            ><span role="gridcell">{row.matching_label}</span><span role="gridcell"
-              >{row.category}</span
-            ><span role="gridcell">{row.account}</span><span role="gridcell"
-              >{row.amount.display}</span
-            >
+            <span role="gridcell">{row.group_number}</span><span role="gridcell">
+              {row.date}
+            </span><span role="gridcell">{row.matching_label}</span><span role="gridcell">
+              {row.category}
+            </span><span role="gridcell">{row.account}</span><span role="gridcell">
+              {row.amount.display}
+            </span>
           </div>
         {/each}
       </div>
@@ -156,19 +159,21 @@
       <div class="editing-actions">
         <Button type="button" onclick={() => void controller.toggleFocused()}>Select</Button><Button
           type="button"
-          onclick={() => void controller.hideFocused()}>Hide</Button
-        ><Button type="button" tone="danger" onclick={() => controller.requestDelete()}
-          >Delete</Button
-        ><Button type="button" onclick={close}>Close</Button>
+          onclick={() => void controller.hideFocused()}
+        >
+          Hide
+        </Button><Button type="button" tone="danger" onclick={() => controller.requestDelete()}>
+          Delete
+        </Button><Button type="button" onclick={close}>Close</Button>
       </div>
     {/if}
     {#if duplicateState.announcement}<p role="status" aria-live="polite">
         {duplicateState.announcement}
       </p>{/if}
     {#if duplicateState.phase === 'failed'}
-      <Button type="button" tone="info" surface="solid" onclick={() => void controller.retry()}
-        >Retry</Button
-      >
+      <Button type="button" tone="info" surface="solid" onclick={() => void controller.retry()}>
+        Retry
+      </Button>
     {/if}
   </Modal>
 {/if}

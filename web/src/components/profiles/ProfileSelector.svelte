@@ -276,8 +276,10 @@
           <Button
             tone="info"
             surface="solid"
-            onclick={() => onsetup(selected?.id ?? selected?.key ?? '')}>Unlock YNAB</Button
+            onclick={() => onsetup(selected?.id ?? selected?.key ?? '')}
           >
+            Unlock YNAB
+          </Button>
         </div>
       </section>
     {:else}
@@ -320,9 +322,9 @@
     <p class="kit-sr-only" aria-live="polite">{announcement}</p>
   </main>
   <StatusBar>
-    {#snippet left()}<span role={view === 'list' ? 'status' : undefined}
-        >{loading ? 'Loading profiles…' : announcement}</span
-      >{/snippet}
+    {#snippet left()}<span role={view === 'list' ? 'status' : undefined}>
+        {loading ? 'Loading profiles…' : announcement}
+      </span>{/snippet}
     {#snippet right()}<span>↑/↓ or j/k · Enter · a/n Add · d Demo · q Exit</span>{/snippet}
   </StatusBar>
 </div>

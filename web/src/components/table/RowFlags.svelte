@@ -36,8 +36,10 @@
         onclick={(event) => {
           event.stopPropagation()
           oninformation?.(row.identity)
-        }}>{strong ? '✓' : '~'}</IconButton
+        }}
       >
+        {strong ? '✓' : '~'}
+      </IconButton>
     </span>
   {/if}
 </span>

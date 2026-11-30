@@ -32,9 +32,9 @@
         {#if column.key === 'merchant' || column.key === 'category'}
           <!-- The same parts as DetailRow's editable cell, with the room its pencil keeps. -->
           <span class="mf-table__editable">
-            <span class="mf-table__text"
-              ><StagedValue committed={row[column.key]} staged={row.staged?.[column.key]} /></span
-            >
+            <span class="mf-table__text">
+              <StagedValue committed={row[column.key]} staged={row.staged?.[column.key]} />
+            </span>
             <span class="mf-table__pencil">
               <IconButton size="sm" ariaLabel="Edit">
                 <PencilIcon size={13} aria-hidden="true" />

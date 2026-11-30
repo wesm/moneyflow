@@ -118,13 +118,12 @@
         surface="solid"
         disabled={!ready}
         onclick={onconfirm}
-        >{CONFIRM_LABELS[action]}{#snippet trailing()}<KbdBadge
-            keys={['Enter']}
-          />{/snippet}</Button
       >
-      <Button onclick={onback}
-        >Back{#snippet trailing()}<KbdBadge keys={['Esc']} />{/snippet}</Button
-      >
+        {CONFIRM_LABELS[action]}{#snippet trailing()}<KbdBadge keys={['Enter']} />{/snippet}
+      </Button>
+      <Button onclick={onback}>
+        Back{#snippet trailing()}<KbdBadge keys={['Esc']} />{/snippet}
+      </Button>
     </div>
   </section>
 </Card>

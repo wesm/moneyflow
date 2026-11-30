@@ -132,15 +132,19 @@
             <Button
               type="button"
               disabled={controller.state.busy}
-              onclick={() => void controller.cancel()}>Cancel</Button
+              onclick={() => void controller.cancel()}
             >
+              Cancel
+            </Button>
             {#if settingsReady && !bound}<Button
                 type="button"
-                onclick={() => (settingsReady = false)}>Back</Button
-              >{/if}
-            <Button type="submit" tone="info" surface="solid" disabled={controller.state.busy}
-              >{askCurrency ? 'Continue' : 'Connect'}</Button
-            >
+                onclick={() => (settingsReady = false)}
+              >
+                Back
+              </Button>{/if}
+            <Button type="submit" tone="info" surface="solid" disabled={controller.state.busy}>
+              {askCurrency ? 'Continue' : 'Connect'}
+            </Button>
           </div>
         </form>
       {:else if snapshot?.state === 'failed' || snapshot?.state === 'identity_mismatch'}
@@ -150,16 +154,18 @@
             Next import available: {new Date(snapshot.next_eligible).toLocaleString()}.
           </p>{/if}
         <div class="profile-actions">
-          <Button disabled={controller.state.busy} onclick={() => void controller.cancel()}
-            >Back to profiles</Button
-          >
+          <Button disabled={controller.state.busy} onclick={() => void controller.cancel()}>
+            Back to profiles
+          </Button>
           {#if onoffline}<Button onclick={onoffline}>Open cached data</Button>{/if}
           {#if snapshot.failure?.can_retry}<Button
               disabled={controller.state.busy}
               tone="info"
               surface="solid"
-              onclick={() => void controller.retry()}>Retry</Button
-            >{/if}
+              onclick={() => void controller.retry()}
+            >
+              Retry
+            </Button>{/if}
         </div>
       {:else}
         <div class="onboarding-working">
@@ -172,9 +178,9 @@
           </p>
           <p>Local edits and existing transactions are kept unchanged.</p>
         {/if}
-        <Button disabled={controller.state.busy} onclick={() => void controller.cancel()}
-          >Cancel</Button
-        >
+        <Button disabled={controller.state.busy} onclick={() => void controller.cancel()}>
+          Cancel
+        </Button>
       {/if}
       {#if controller.state.failure && !controller.state.problem}
         <p role="alert" class="editing-error">{controller.state.failure}</p>
@@ -182,10 +188,9 @@
     </section>
   </svelte:element>
   {#if chrome}
-    <StatusBar
-      >{#snippet left()}<span role="status">{controller.state.announcement}</span
-        >{/snippet}</StatusBar
-    >
+    <StatusBar>
+      {#snippet left()}<span role="status">{controller.state.announcement}</span>{/snippet}
+    </StatusBar>
   {:else}
     <p class="kit-sr-only" role="status">{controller.state.announcement}</p>
   {/if}

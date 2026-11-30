@@ -110,8 +110,10 @@
         tone="info"
         surface="solid"
         ariaLabel="Reconnect provider"
-        onclick={onreconnect}>Reconnect</Button
+        onclick={onreconnect}
       >
+        Reconnect
+      </Button>
     {:else}
       <Button
         size="sm"
@@ -119,10 +121,9 @@
         title={controller.state.capability?.reason ?? historyHint}
         ariaLabel={refreshing ? undefined : 'Refresh provider data'}
         onclick={() => void controller.refresh()}
-        ><RefreshCwIcon size={12} aria-hidden="true" />{refreshing
-          ? 'Refreshing…'
-          : 'Refresh'}</Button
       >
+        <RefreshCwIcon size={12} aria-hidden="true" />{refreshing ? 'Refreshing…' : 'Refresh'}
+      </Button>
     {/if}
     {#if notice}
       <span class="provider-status__meta">{notice}</span>

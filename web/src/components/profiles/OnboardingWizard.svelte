@@ -159,8 +159,9 @@
         <Card
           level="inset"
           title={problem.kind === 'expired' ? 'Setup expired' : 'Setup did not start'}
-          ><p>{problem.message}</p></Card
         >
+          <p>{problem.message}</p>
+        </Card>
         <div class="profile-actions">
           <Button onclick={oncancel}>Back to profiles</Button>
           <Button tone="info" surface="solid" onclick={() => void controller.restart()}>
@@ -182,8 +183,10 @@
           <Button onclick={() => void cancel()}>Cancel</Button><Button
             tone="info"
             surface="solid"
-            onclick={() => void controller.confirmSettings(settings)}>Continue</Button
+            onclick={() => void controller.confirmSettings(settings)}
           >
+            Continue
+          </Button>
         </div>
       {:else if snapshot.state === 'settings_required'}
         <h1 id="onboarding-title">Choose a currency</h1>
@@ -211,8 +214,10 @@
             <Button type="button" onclick={() => void cancel()}>Cancel</Button><Button
               type="submit"
               tone="info"
-              surface="solid">Continue</Button
+              surface="solid"
             >
+              Continue
+            </Button>
           </div>
         </form>
       {:else if snapshot.state === 'unlock_required'}
@@ -239,8 +244,10 @@
             <Button type="button" onclick={() => void cancel()}>Cancel</Button><Button
               type="submit"
               tone="info"
-              surface="solid">Unlock</Button
+              surface="solid"
             >
+              Unlock
+            </Button>
           </div>
         </form>
       {:else if snapshot.state === 'credentials_required' && snapshot.provider_kind === 'ynab'}
@@ -292,8 +299,10 @@
             <Button type="button" onclick={() => void cancel()}>Cancel</Button><Button
               type="submit"
               tone="info"
-              surface="solid">Connect</Button
+              surface="solid"
             >
+              Connect
+            </Button>
           </div>
         </form>
       {:else if snapshot.state === 'credentials_required'}
@@ -362,8 +371,10 @@
             <Button type="button" onclick={() => void cancel()}>Cancel</Button><Button
               type="submit"
               tone="info"
-              surface="solid">Connect</Button
+              surface="solid"
             >
+              Connect
+            </Button>
           </div>
         </form>
       {:else if snapshot.state === 'remote_profile_required'}
@@ -399,8 +410,10 @@
           <Button onclick={oncancel}>Back</Button>{#if onoffline}<Button
               tone="info"
               surface="solid"
-              onclick={onoffline}>Open Offline</Button
-            >{/if}
+              onclick={onoffline}
+            >
+              Open Offline
+            </Button>{/if}
         </div>
       {:else if snapshot.state === 'identity_mismatch'}
         <h1 id="onboarding-title">Different {provider} account</h1>
@@ -411,14 +424,16 @@
           <Button onclick={() => void cancel()}>Cancel</Button><Button
             tone="info"
             surface="solid"
-            onclick={() => void controller.reauthenticate()}>Re-enter credentials</Button
+            onclick={() => void controller.reauthenticate()}
           >
+            Re-enter credentials
+          </Button>
         </div>
       {:else if snapshot.state === 'failed'}
         <h1 id="onboarding-title">Provider setup needs attention</h1>
-        <Card level="inset" title="Setup failed"
-          ><p>{snapshot.failure?.message ?? 'The provider setup failed.'}</p></Card
-        >
+        <Card level="inset" title="Setup failed">
+          <p>{snapshot.failure?.message ?? 'The provider setup failed.'}</p>
+        </Card>
         <div class="profile-actions">
           <Button onclick={() => void cancel()}>Cancel</Button>
           {#if snapshot.failure?.can_reenter}<Button
@@ -452,12 +467,12 @@
   </svelte:element>
   {#if chrome}
     <StatusBar>
-      {#snippet left()}<span role={progress ? undefined : 'status'}
-          >{controller.state.announcement}</span
-        >{/snippet}
-      {#snippet right()}<span
-          >{snapshot?.state ?? 'starting'} · secrets never enter browser storage</span
-        >{/snippet}
+      {#snippet left()}<span role={progress ? undefined : 'status'}>
+          {controller.state.announcement}
+        </span>{/snippet}
+      {#snippet right()}<span>
+          {snapshot?.state ?? 'starting'} · secrets never enter browser storage
+        </span>{/snippet}
     </StatusBar>
   {/if}
 </div>
