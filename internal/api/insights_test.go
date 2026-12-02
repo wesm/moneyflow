@@ -438,3 +438,188 @@ func mutateMegastorePurchase(
 	})
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 }
+
+func TestServerViewDefaultCurrencyScopesBusiestAndPreservesMatchingDrill(t *testing.T) {
+	t.Parallel()
+	euroTx := func(id, date string, minor int64, merchant string) domain.Transaction {
+		tx := insightsTransaction(t, id, date, minor, merchant, "Shopping")
+		tx.Amount.Currency = "EUR"
+		return tx
+	}
+	transactions := []domain.Transaction{
+		euroTx("e1", "2026-09-01", -1500, "Bakery"),
+		euroTx("e2", "2026-09-02", -2500, "Bakery"),
+		euroTx("e3", "2026-09-03", -3500, "Bookshop"),
+		insightsTransaction(t, "u1", "2026-09-04", -4000, "Corner Grocery", "Groceries"),
+	}
+	server := insightsServer(t, transactions)
+
+	t.Run("scopes unscoped default view to busiest currency", func(t *testing.T) {
+		response := requestJSON(t, server, "/api/v1/view", ViewBody{
+			Query: "", DefaultCurrency: true, Window: Window{Limit: 200},
+		})
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		var got Projection
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &got))
+		assert.Equal(t, "cur=EUR%3A2&v=1", got.CanonicalQuery)
+		require.NotNil(t, got.View.Currency)
+		assert.Equal(t, CurrencyScope{Currency: "EUR", Scale: 2}, *got.View.Currency)
+		require.Len(t, got.AggregateRows, 2)
+		for _, row := range got.AggregateRows {
+			assert.Equal(t, "EUR", row.Total.Currency)
+		}
+	})
+
+	t.Run("scopes non-merchant initial view in one request", func(t *testing.T) {
+		response := requestJSON(t, server, "/api/v1/view", ViewBody{
+			Query: "group=category&v=1", DefaultCurrency: true, Window: Window{Limit: 200},
+		})
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		var got Projection
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &got))
+		assert.Equal(t, "cur=EUR%3A2&group=category&v=1", got.CanonicalQuery)
+		assert.Equal(t, "category", got.View.Grouping)
+		require.NotNil(t, got.View.Currency)
+		assert.Equal(t, "EUR", got.View.Currency.Currency)
+	})
+
+	t.Run("keeps explicit currency untouched", func(t *testing.T) {
+		response := requestJSON(t, server, "/api/v1/view", ViewBody{
+			Query: "cur=USD%3A2&v=1", DefaultCurrency: true, Window: Window{Limit: 200},
+		})
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		var got Projection
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &got))
+		assert.Equal(t, "cur=USD%3A2&v=1", got.CanonicalQuery)
+		require.NotNil(t, got.View.Currency)
+		assert.Equal(t, "USD", got.View.Currency.Currency)
+	})
+
+	t.Run("preserves drill already in busiest currency", func(t *testing.T) {
+		response := requestJSON(t, server, "/api/v1/view", ViewBody{
+			Query: "drill=merchant%3AEUR%3A2%3Amerchant-Bakery&mode=detail&v=1", DefaultCurrency: true,
+			Window: Window{Limit: 200},
+		})
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		var got Projection
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &got))
+		assert.Equal(t, 1, got.View.DrillDepth)
+		assert.Equal(t, "detail", got.View.Mode)
+		require.NotNil(t, got.View.Currency)
+		assert.Equal(t, "EUR", got.View.Currency.Currency)
+		assert.Len(t, got.DetailRows, 2)
+	})
+
+	t.Run("leaves drill in another currency when scoping to busiest", func(t *testing.T) {
+		response := requestJSON(t, server, "/api/v1/view", ViewBody{
+			Query: "drill=merchant%3AUSD%3A2%3Amerchant-Corner+Grocery&mode=detail&v=1", DefaultCurrency: true,
+			Window: Window{Limit: 200},
+		})
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		var got Projection
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &got))
+		assert.Equal(t, 0, got.View.DrillDepth)
+		assert.Equal(t, "aggregate", got.View.Mode)
+		require.NotNil(t, got.View.Currency)
+		assert.Equal(t, "EUR", got.View.Currency.Currency)
+	})
+
+	t.Run("leaves empty profile unscoped without error", func(t *testing.T) {
+		emptyServer := insightsServer(t, nil)
+		response := requestJSON(t, emptyServer, "/api/v1/view", ViewBody{
+			Query: "", DefaultCurrency: true, IncludeInsights: true, Window: Window{Limit: 200},
+		})
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		var got Projection
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &got))
+		assert.Equal(t, "v=1", got.CanonicalQuery)
+		assert.Nil(t, got.View.Currency)
+		assert.Nil(t, got.Insights)
+	})
+}
+
+func TestServerViewIncludeInsightsMatchesStandaloneInsightsEndpoint(t *testing.T) {
+	t.Parallel()
+	server := insightsServer(t, insightsMetricsExample(t))
+
+	t.Run("grouped view bundles summary and window series matching /view/insights", func(t *testing.T) {
+		response := requestJSON(t, server, "/api/v1/view", ViewBody{
+			Query: "from=2026-09-01&to=2026-09-30&v=1", DefaultCurrency: true, IncludeInsights: true,
+			Window: Window{Limit: 200},
+		})
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		var got Projection
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &got))
+		require.NotNil(t, got.Insights)
+		assert.Equal(t, got.Revision, got.Insights.Revision)
+		assert.Equal(t, got.CanonicalQuery, got.Insights.Query)
+
+		rows := make([]string, len(got.AggregateRows))
+		for index, row := range got.AggregateRows {
+			rows[index] = row.Identity
+		}
+		standalone := requestInsights(t, server, InsightsBody{
+			Query: got.CanonicalQuery, Rows: rows, Summary: true,
+		})
+		assert.Equal(t, standalone, *got.Insights)
+	})
+
+	t.Run("time grouping bundles period composition with empty series", func(t *testing.T) {
+		response := requestJSON(t, server, "/api/v1/view", ViewBody{
+			Query: "group=time&v=1", DefaultCurrency: true, IncludeInsights: true,
+			Window: Window{Limit: 200},
+		})
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		var got Projection
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &got))
+		require.NotNil(t, got.Insights)
+		require.NotNil(t, got.Insights.Summary)
+		assert.NotEmpty(t, got.Insights.Summary.PeriodComposition)
+		assert.Empty(t, got.Insights.Series)
+	})
+
+	t.Run("detail view bundles calendar heatmap with empty series", func(t *testing.T) {
+		response := requestJSON(t, server, "/api/v1/view", ViewBody{
+			Query: "mode=detail&v=1", DefaultCurrency: true, IncludeInsights: true,
+			Window: Window{Limit: 200},
+		})
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		var got Projection
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &got))
+		require.NotNil(t, got.Insights)
+		require.NotNil(t, got.Insights.Summary)
+		assert.NotNil(t, got.Insights.Summary.Calendar)
+		assert.Empty(t, got.Insights.Series)
+	})
+
+	t.Run("unscoped view without default currency omits insights", func(t *testing.T) {
+		response := requestJSON(t, server, "/api/v1/view", ViewBody{
+			Query: "v=1", IncludeInsights: true, Window: Window{Limit: 200},
+		})
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		var got Projection
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &got))
+		assert.Nil(t, got.View.Currency)
+		assert.Nil(t, got.Insights)
+	})
+
+	t.Run("window larger than MaxInsightsRows caps bundled series instead of failing", func(t *testing.T) {
+		many := make([]domain.Transaction, 0, app.MaxInsightsRows+10)
+		for index := range app.MaxInsightsRows + 10 {
+			many = append(many, insightsTransaction(
+				t, fmt.Sprintf("tx-%d", index), "2026-09-10", -100,
+				fmt.Sprintf("Merchant %03d", index), "Shopping",
+			))
+		}
+		largeServer := insightsServer(t, many)
+		response := requestJSON(t, largeServer, "/api/v1/view", ViewBody{
+			Query: "", DefaultCurrency: true, IncludeInsights: true, Window: Window{Limit: 250},
+		})
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		var got Projection
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &got))
+		assert.Len(t, got.AggregateRows, app.MaxInsightsRows+10)
+		require.NotNil(t, got.Insights)
+		assert.Len(t, got.Insights.Series, app.MaxInsightsRows)
+	})
+}

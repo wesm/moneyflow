@@ -6,6 +6,8 @@ import { createMoneyflowClient } from '../api/client'
 import { createViewController } from '../controller/view-controller.svelte'
 import type { ViewStateAdapter } from '../controller/view-state'
 import { appears } from '../../test/dom'
+import { testInsights, testSeries } from '../../test/insights'
+import { stubMedia } from '../../test/media'
 import { notices } from '../../test/notices'
 import { testAggregateRow, testProjection } from '../../test/projection'
 import { providerCapability, testProviderStatus } from '../../test/provider'
@@ -373,7 +375,7 @@ describe('MoneyflowWorkspace', () => {
         paths.push(path)
         if (path === 'view') {
           const { query } = (await request.json()) as { query: string }
-          if (query === '') await firstView.promise
+          if (query !== 'v=1') await firstView.promise
           return Response.json(testProjection({ capabilities }))
         }
         if (path === 'view/transition') return Response.json(categories)
@@ -455,6 +457,88 @@ describe('MoneyflowWorkspace', () => {
         expect(screen.queryByRole('dialog', { name: 'Manage categories' })).toBeNull()
       } finally {
         await unmount(workspace)
+      }
+    })
+
+    it('opens initialView with bundled insights in a single view request', async () => {
+      const scopedCategories = {
+        ...categories,
+        canonical_query: 'cur=USD%3A2&group=category&v=1',
+        view: { ...categories.view, currency: { currency: 'USD', scale: 2 } },
+        currencies: [
+          { currency: 'USD', scale: 2, count: 3, first: '2024-01-01', latest: '2026-10-07' },
+        ],
+        insights: testInsights({
+          query: 'cur=USD%3A2&group=category&v=1',
+          revision: categories.revision,
+          series: categories.aggregate_rows!.map((row) => testSeries(row.identity)),
+        }),
+      }
+      const paths: string[] = []
+      let viewBody: Record<string, unknown> | undefined
+      const onlocation = vi.fn<(view?: ViewID) => void>()
+      const hostFetch = vi.fn<typeof fetch>(async (input, init) => {
+        const request = new Request(input, init)
+        const path = request.url.replace(`${api}profiles/${profileID}/`, '')
+        paths.push(path)
+        if (path === 'view') {
+          viewBody = (await request.json()) as Record<string, unknown>
+          return Response.json(scopedCategories)
+        }
+        if (path === 'provider/status') return Response.json(testProviderStatus({ revision: '0' }))
+        if (path === 'provider/write-status') return Response.json(idle)
+        return Response.json(
+          { status: 404, code: 'not_found', detail: 'Not found.' },
+          { status: 404, headers: { 'Content-Type': 'application/problem+json' } },
+        )
+      })
+      render(MoneyflowWorkspace, {
+        apiBase: '/embedded/moneyflow/',
+        fetch: hostFetch,
+        profileID,
+        viewState: memoryViewState(),
+        initialView: 'category',
+        onlocation,
+      })
+
+      await vi.waitFor(() => expect(onlocation).toHaveBeenLastCalledWith('category'))
+      expect(screen.getByText('Income')).toBeTruthy()
+      expect(viewBody).toMatchObject({
+        query: 'group=category&v=1',
+        default_currency: true,
+        include_insights: true,
+      })
+      expect(paths).not.toContain('view/transition')
+      expect(paths).not.toContain('view/insights')
+    })
+
+    it('omits include_insights on the initial request at compact phone width', async () => {
+      const restore = stubMedia((query) => query.includes('max-width'))
+      try {
+        let viewBody: Record<string, unknown> | undefined
+        const hostFetch = vi.fn<typeof fetch>(async (input, init) => {
+          const request = new Request(input, init)
+          const path = request.url.replace(`${api}profiles/${profileID}/`, '')
+          if (path === 'view') {
+            viewBody = (await request.json()) as Record<string, unknown>
+            return Response.json(testProjection({ capabilities }))
+          }
+          return Response.json(
+            { status: 404, code: 'not_found', detail: 'Not found.' },
+            { status: 404, headers: { 'Content-Type': 'application/problem+json' } },
+          )
+        })
+        render(MoneyflowWorkspace, {
+          apiBase: '/embedded/moneyflow/',
+          fetch: hostFetch,
+          profileID,
+          viewState: memoryViewState(),
+        })
+
+        await vi.waitFor(() => expect(viewBody).toBeDefined())
+        expect(viewBody?.['include_insights']).toBeFalsy()
+      } finally {
+        restore()
       }
     })
   })
@@ -912,13 +996,20 @@ describe('MoneyflowWorkspace', () => {
     const currencies = [
       { currency: 'USD', scale: 2, count: 1, first: '2024-01-02', latest: '2024-01-02' },
     ]
+    const base = testProjection({ capabilities, currencies })
+    const initial = {
+      ...base,
+      canonical_query: 'cur=USD%3A2&v=1',
+      view: { ...base.view, currency: { currency: 'USD', scale: 2 } },
+    }
     const paths: string[] = []
     const opening = Promise.withResolvers<void>()
+    let transitions = 0
     const hostFetch = vi.fn<typeof fetch>(async (input, init) => {
       const request = new Request(input, init)
       const path = request.url.replace(`${api}profiles/${profileID}/`, '')
       paths.push(path)
-      if (path === 'view') return Response.json(testProjection({ capabilities, currencies }))
+      if (path === 'view') return Response.json(initial)
       if (path === 'provider/status') return Response.json(testProviderStatus({ revision: '0' }))
       if (path === 'provider/write-status') return Response.json(idle)
       if (path !== 'view/transition') {
@@ -927,12 +1018,13 @@ describe('MoneyflowWorkspace', () => {
           { status: 404, headers: { 'Content-Type': 'application/problem+json' } },
         )
       }
-      const { action } = (await request.json()) as { action: string }
-      // Were g's change sent, its answer would show a warning and read more rows.
-      if (action !== 'view.set-currency') {
+      transitions += 1
+      // The first transition hangs while a second g waits behind it; were the second sent,
+      // its answer would show a warning and read more rows.
+      if (transitions > 1) {
         return Response.json(
           testProjection({
-            canonical_query: 'group=category&v=1',
+            canonical_query: 'cur=USD%3A2&group=category&v=1',
             total_rows: 400,
             warnings: [{ code: 'example_warning', detail: 'Example warning.' }],
           }),
@@ -947,10 +1039,11 @@ describe('MoneyflowWorkspace', () => {
       profileID,
       viewState: memoryViewState(),
     })
-    // The first view opens in its currency, and g waits for that.
-    await opening.promise
     await appears(() => document.getElementById('moneyflow-row-row-0'))
-    await fireEvent.keyDown(screen.getByRole('grid', { name: 'Financial results' }), { key: 'g' })
+    const grid = screen.getByRole('grid', { name: 'Financial results' })
+    await fireEvent.keyDown(grid, { key: 'g' })
+    await opening.promise
+    await fireEvent.keyDown(grid, { key: 'g' })
     const sent = paths.length
 
     workspace.unmount()

@@ -163,6 +163,91 @@ describe('browser view controller', () => {
       )
       expect(window.location.search).toBe('?cur=USD%3A2&v=1')
     })
+
+    it('requests default currency, initial query, and bundled insights on hydrate without transitioning', async () => {
+      history.replaceState(null, '', '/moneyflow/')
+      const requests: ViewBody[] = []
+      const client = clientWith({
+        view: vi.fn(async (body) => {
+          requests.push(body)
+          const result = projection('cur=USD%3A2&group=category&v=1', body.window.offset, 3)
+          return {
+            ...result,
+            view: {
+              ...result.view,
+              grouping: 'category',
+              currency: { currency: 'USD', scale: 2 },
+            },
+            currencies: currencies([['USD', 3]]),
+          }
+        }),
+      })
+      const controller = controllerFor(client)
+
+      await controller.hydrate({ initialQuery: 'group=category&v=1', includeInsights: true })
+
+      expect(requests[0]).toMatchObject({
+        query: 'group=category&v=1',
+        default_currency: true,
+        include_insights: true,
+      })
+      expect(client.transition).not.toHaveBeenCalled()
+      expect(controller.projection?.canonical_query).toBe('cur=USD%3A2&group=category&v=1')
+      expect(window.location.search).toBe('?cur=USD%3A2&group=category&v=1')
+    })
+
+    it('holds an unscoped fallback view off screen until view.set-currency settles', async () => {
+      const release = Promise.withResolvers<void>()
+      const started = Promise.withResolvers<void>()
+      const client = clientWith({
+        view: vi.fn(async (body) => ({
+          ...projection('v=1', body.window.offset, 3),
+          currencies: currencies([['USD', 3]]),
+        })),
+        transition: vi.fn(async (body) => {
+          started.resolve()
+          await release.promise
+          return {
+            ...projection('cur=USD%3A2&v=1', body.window.offset, 3),
+            view: { ...projection('v=1', 0, 3).view, currency: { currency: 'USD', scale: 2 } },
+          }
+        }),
+      })
+      const controller = controllerFor(client)
+      const hydrating = controller.hydrate()
+
+      await started.promise
+      // Never publish the unscoped table while switching to the default currency.
+      expect(controller.projection).toBeUndefined()
+
+      release.resolve()
+      await hydrating
+      expect(controller.projection?.canonical_query).toBe('cur=USD%3A2&v=1')
+    })
+
+    it('falls back to publishing the unscoped view if fallback view.set-currency fails', async () => {
+      const client = clientWith({
+        view: vi.fn(async (body) => ({
+          ...projection('v=1', body.window.offset, 3),
+          currencies: currencies([['USD', 3]]),
+        })),
+        transition: vi.fn(async () => {
+          throw new MoneyflowProblem({
+            type: 'about:blank',
+            status: 500,
+            title: 'Internal Server Error',
+            code: 'internal',
+            detail: 'Currency switch failed.',
+          })
+        }),
+      })
+      const controller = controllerFor(client)
+
+      await controller.hydrate()
+
+      expect(controller.projection?.canonical_query).toBe('v=1')
+      expect(controller.problem?.detail).toBe('Currency switch failed.')
+    })
   })
 
   it('pushes analytical transitions and replaces selection-only transitions', async () => {

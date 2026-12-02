@@ -153,8 +153,8 @@ test('Trend and vs prior fill grouped rows, and columns drop instead of scrollin
   const sparkline = cell(megastore, 'trend').locator('svg')
   await expect(sparkline).toHaveAttribute('aria-hidden', 'true')
   await expect(sparkline.locator('polyline')).toHaveCount(1)
-  const requested = series.length
-  expect(requested).toBeGreaterThan(0)
+  // Initial load bundles visible row series with the view projection.
+  expect(series).toHaveLength(0)
 
   const workspace = page.locator('.mf-workspace')
   const toggle = page.getByRole('switch', { name: 'Charts' })
@@ -197,7 +197,7 @@ test('Trend and vs prior fill grouped rows, and columns drop instead of scrollin
   await page.setViewportSize({ width: 1440, height: 900 })
   await expect(header('context')).toHaveText('Top category')
   await expect(sparkline.locator('polyline')).toHaveCount(1)
-  expect(series).toHaveLength(requested)
+  expect(series).toHaveLength(0)
 
   // The longest everyday label, the partial year's, fits its header.
   await openMoneyflow(page, server, 'cur=USD%3A2&from=2026-01-01&to=2026-12-31&v=1')
@@ -1235,10 +1235,10 @@ test('a KPI amount too long for its column wraps instead of covering the next ti
   page,
   server,
 }) => {
-  await page.route('**/view/insights', async (route) => {
+  await page.route('**/view', async (route) => {
     const response = await route.fetch()
     const body = await response.json()
-    const scope = body.summary?.kpis?.scope
+    const scope = body.insights?.summary?.kpis?.scope
     if (scope)
       Object.assign(scope, { in: '0', out: '-9223372036854775807', net: '-9223372036854775807' })
     await route.fulfill({ response, json: body })

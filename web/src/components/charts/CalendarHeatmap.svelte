@@ -75,10 +75,11 @@
       .join(' '),
   )
 
-  $effect(() => {
+  $effect.pre(() => {
     const row = ticksRow
     if (!row || tickLabels === '') return
     const names = [...row.children]
+    shown = shownTicks(row, names)
     // The row resizes with the panel; a name resizes when its font loads.
     const observer = new ResizeObserver(() => (shown = shownTicks(row, names)))
     for (const node of [row, ...names]) observer.observe(node)

@@ -167,6 +167,18 @@ type WebProjection struct {
 	DrillDepth int
 	// Root is the view that view.back-to with depth 0 reaches.
 	Root AnalyticalRoot
+	// Insights carries chart data for this view when requested via ViewOptions.IncludeInsights.
+	Insights *InsightsResult
+}
+
+// ViewOptions controls optional server-side work performed while projecting a view.
+type ViewOptions struct {
+	// DefaultCurrency scopes a view without a currency to the profile's busiest currency
+	// when the profile has transactions.
+	DefaultCurrency bool
+	// IncludeInsights attaches chart summary and window row series under the same lock
+	// when the resolved view has a currency. Errors are omitted so the view still loads.
+	IncludeInsights bool
 }
 
 // AmazonProjectionSettings carries immutable import money settings without source facts.
@@ -184,6 +196,70 @@ func (service *Service) ProjectView(
 	service.interactions.Lock()
 	defer service.interactions.Unlock()
 	return service.projectViewLocked(state, selection, window)
+}
+
+// ProjectViewWithOptions resolves durable state with optional currency scoping and bundled
+// chart insights under one interaction lock.
+func (service *Service) ProjectViewWithOptions(
+	ctx context.Context,
+	state ViewState,
+	selection SelectionValue,
+	window WindowRequest,
+	options ViewOptions,
+) (WebProjection, error) {
+	service.interactions.Lock()
+	defer service.interactions.Unlock()
+	currencies := service.Currencies()
+	if options.DefaultCurrency && state.Current.Currency == nil && len(currencies) > 0 {
+		scoped, err := scopeToDefaultCurrency(state, currencies[0])
+		if err != nil {
+			return WebProjection{}, invalidWebRequest(err)
+		}
+		state = scoped
+		selection = EmptySelection()
+	}
+	projection, err := service.projectViewWith(state, selection, window, currencies)
+	if err != nil {
+		return WebProjection{}, err
+	}
+	if options.IncludeInsights && projection.State.Current.Currency != nil {
+		rows := insightsWindowRows(projection)
+		spec, specErr := insightsSpec(InsightsRequest{
+			State: projection.State.Current, Rows: rows, Summary: true,
+		})
+		if specErr == nil {
+			if result, insightsErr := service.insightsLocked(ctx, projection.State.Current, spec); insightsErr == nil {
+				projection.Insights = &result
+			}
+		}
+	}
+	return projection, nil
+}
+
+func scopeToDefaultCurrency(state ViewState, busiest domain.CurrencyCount) (ViewState, error) {
+	session, err := NewSessionFromViewState(state)
+	if err != nil {
+		return ViewState{}, err
+	}
+	scope := domain.CurrencyScope{Currency: busiest.Currency, Scale: busiest.Scale}
+	if err := session.SetCurrency(&scope); err != nil {
+		return ViewState{}, err
+	}
+	return session.ViewState(), nil
+}
+
+// insightsWindowRows collects the bounded aggregate row identities for bundled view insights.
+func insightsWindowRows(projection WebProjection) []string {
+	grouping := insightsGrouping(projection.State.Current)
+	if grouping == "" || grouping == domain.DimensionTime || len(projection.AggregateRows) == 0 {
+		return nil
+	}
+	limit := min(len(projection.AggregateRows), MaxInsightsRows)
+	rows := make([]string, limit)
+	for index := range limit {
+		rows[index] = projection.AggregateRows[index].Identity
+	}
+	return rows
 }
 
 func (service *Service) projectViewLocked(

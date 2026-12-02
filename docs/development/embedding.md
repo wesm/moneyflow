@@ -335,12 +335,12 @@ including `--edge-highlight`, `--shadow-raised`, `--shadow-sunken`, `--shadow-pa
 - The workspace reads `apiBase`, `fetch`, `viewState`, `autoRefresh`, and `initialView` when it
   mounts. A new `profileID` or `readOnly` starts it over, as if the host had just mounted it. To
   change another of those props, mount a new workspace.
-- `initialView` opens once the first view has loaded, unless that view is already shown, so a
-  link to the view that loads first sends no view change. When the first view has no currency,
-  the workspace first switches it to the currency most transactions use, then opens
-  `initialView` from the switched view. A history entry with a view of its own, such as one that
-  Back returns to, keeps it. Back or Forward before the first view loads cancels `initialView`,
-  and so does a call to `open`, even one made before the workspace mounts.
+- When the history entry has no view of its own, the workspace requests `initialView` in the
+  profile's default currency (the currency most transactions use) with bundled chart insights on
+  the first view call. If `initialView` is a maintain dialog, it opens once that first view loads.
+  A history entry with a view of its own, such as one that Back returns to, keeps it. Back or
+  Forward before the first view loads cancels `initialView`, and so does a call to `open`, even
+  one made before the workspace mounts.
 - Removing the workspace stops its work, and answers that arrive later change nothing.
 - In a host, a refresh that the page starts, whether the user asks or `autoRefresh` starts it,
   opens a dialog that offers Close, not Cancel, because the refresh runs on after its request

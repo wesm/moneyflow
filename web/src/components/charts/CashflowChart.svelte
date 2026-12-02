@@ -43,6 +43,30 @@
     void rulerWidth
     return measuredOn(ruler)
   })
+  // Measure before paint so the first frame draws bars, lines, and ticks at full size.
+  $effect.pre(() => {
+    const element = plot
+    if (!element) return
+    const sync = () => {
+      width = element.clientWidth
+      height = element.clientHeight
+    }
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(element)
+    return () => observer.disconnect()
+  })
+  $effect.pre(() => {
+    const element = ruler
+    if (!element) return
+    const sync = () => {
+      rulerWidth = element.offsetWidth
+    }
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(element)
+    return () => observer.disconnect()
+  })
   const context = $derived(entry.response.ranges.context)
   const labels = $derived(axisLabels(columns, entry.response.ranges, width, measure))
   /** The period that holds the Tab stop, while the same view is drawn. */
@@ -141,8 +165,6 @@
     aria-label="Cash flow"
     style:grid-template-columns={`repeat(${columns.length}, minmax(0, 1fr))`}
     bind:this={plot}
-    bind:clientWidth={width}
-    bind:clientHeight={height}
   >
     {#each columns as column, index (index)}
       <CashflowColumn
@@ -161,14 +183,7 @@
         onfocus={() => hold(index)}
       />
     {/each}
-    <span
-      class="mf-cashflow__ruler"
-      aria-hidden="true"
-      bind:this={ruler}
-      bind:offsetWidth={rulerWidth}
-    >
-      Jan 2026
-    </span>
+    <span class="mf-cashflow__ruler" aria-hidden="true" bind:this={ruler}> Jan 2026 </span>
     {#if width > 0}
       <svg class="mf-cashflow__lines" {width} height={drawn} aria-hidden="true">
         <line class="mf-cashflow__zero" x2={width} y1={geometry.zeroY} y2={geometry.zeroY} />

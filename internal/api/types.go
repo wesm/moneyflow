@@ -40,6 +40,12 @@ type ViewBody struct {
 	Window    Window `json:"window"`
 	// Anchor is an aggregate row identity. The server returns the window that holds the row.
 	Anchor string `json:"anchor,omitempty" maxLength:"4096"`
+	// DefaultCurrency scopes a view without a currency to the profile's busiest currency
+	// when the profile has transactions.
+	DefaultCurrency bool `json:"default_currency,omitempty"`
+	// IncludeInsights attaches chart data for the resolved view and window when a currency
+	// scope is active.
+	IncludeInsights bool `json:"include_insights,omitempty"`
 }
 
 // TransitionTarget identifies a projected row by its server-issued stable identity.
@@ -286,6 +292,8 @@ type Projection struct {
 	Warnings                []Warning       `json:"warnings,omitempty"`
 	// AnchorIndex is the global index of the requested anchor row; absent unless it was found.
 	AnchorIndex *int `json:"anchor_index,omitempty" minimum:"0"`
+	// Insights carries chart data for this view when requested and available.
+	Insights *InsightsResponse `json:"insights,omitempty"`
 }
 
 // AmazonSettings carries immutable money parsing settings for repeat imports.
@@ -343,6 +351,10 @@ func projectionToWire(
 		wire.SelectionSummary = append(wire.SelectionSummary, statisticsToWire(stats))
 	}
 	appendRowsToWire(&wire, projection)
+	if projection.Insights != nil {
+		insights := insightsToWire(*projection.Insights, canonical)
+		wire.Insights = &insights
+	}
 	return wire
 }
 

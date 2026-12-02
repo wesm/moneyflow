@@ -22,9 +22,9 @@ export const test = base.extend<MoneyflowFixtures>({
 export { expect }
 
 /**
- * Opens Moneyflow and returns once the first load has settled. A link without a currency first
- * shows every currency, then switches to the busiest one, so the URL gains `cur=` only after the
- * grid already has focus. Every profile these tests open has transactions, so it has a currency.
+ * Opens Moneyflow and returns once the first load has settled. A link without a currency requests
+ * the profile's default currency on the initial view call, so the URL gains `cur=` when it lands.
+ * Every profile these tests open has transactions, so it has a currency.
  */
 export async function openMoneyflow(page: Page, server: E2EServer, query = ''): Promise<void> {
   await page.goto(`${server.url}${query === '' ? '' : `?${query}`}`)

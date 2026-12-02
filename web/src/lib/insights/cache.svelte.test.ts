@@ -446,4 +446,76 @@ describe('InsightsCache', () => {
     expect(cache.status).toBe('idle')
     expect(cache.entry).toBeUndefined()
   })
+
+  it('seeds from bundled projection insights without sending a request', () => {
+    const { cache, calls } = harness()
+    const bundled = testInsights({
+      query: 'cur=USD%3A2&v=1',
+      revision: '1',
+      series: [testSeries('a'), testSeries('b')],
+    })
+    cache.sync({ ...view('cur=USD%3A2&v=1', '1'), insights: bundled }, ['a', 'b'])
+
+    expect(calls).toHaveLength(0)
+    expect(cache.status).toBe('ready')
+    expect(cache.stale).toBe(false)
+    expect(cache.entry?.response).toBe(bundled)
+    expect(cache.seriesFor('a')?.identity).toBe('a')
+    expect(cache.seriesFor('b')?.identity).toBe('b')
+  })
+
+  it('fetches only missing row series when bundled insights cover part of the window', async () => {
+    const { cache, calls } = harness()
+    const bundled = testInsights({
+      query: 'cur=USD%3A2&v=1',
+      revision: '1',
+      series: [testSeries('a')],
+    })
+    cache.sync({ ...view('cur=USD%3A2&v=1', '1'), insights: bundled }, ['a', 'b'])
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.body).toEqual({ query: 'cur=USD%3A2&v=1', rows: ['b'], summary: false })
+    expect(cache.status).toBe('ready')
+    expect(cache.seriesFor('a')?.identity).toBe('a')
+    expect(cache.seriesFor('b')).toBeUndefined()
+    await answer(calls[0])
+    expect(cache.seriesFor('b')?.identity).toBe('b')
+  })
+
+  it('seeds a bundled response only once so aged summaries still recheck', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    try {
+      const { cache, calls } = harness()
+      const bundled = testInsights({
+        query: 'cur=USD%3A2&v=1',
+        revision: '1',
+        today: '2026-10-07',
+        series: [testSeries('a')],
+      })
+      const projected = { ...view('cur=USD%3A2&v=1', '1'), insights: bundled }
+      cache.sync(projected, ['a'])
+      expect(calls).toHaveLength(0)
+
+      now.mockReturnValue(1_000_000 + 5 * 60_000)
+      cache.sync(projected, ['a'])
+      expect(calls).toHaveLength(1)
+      expect(calls[0]?.body).toEqual({ query: 'cur=USD%3A2&v=1', summary: true })
+    } finally {
+      now.mockRestore()
+    }
+  })
+
+  it('ignores mismatched bundled insights and requests matching insights instead', () => {
+    const { cache, calls } = harness()
+    const mismatched = testInsights({
+      query: 'cur=EUR%3A2&v=1',
+      revision: '1',
+      series: [testSeries('a')],
+    })
+    cache.sync({ ...view('cur=USD%3A2&v=1', '1'), insights: mismatched }, ['a'])
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.body).toEqual({ query: 'cur=USD%3A2&v=1', rows: ['a'], summary: true })
+    expect(cache.status).toBe('loading')
+  })
 })

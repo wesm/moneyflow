@@ -112,6 +112,12 @@ func (service *Service) Insights(
 	}
 	service.interactions.Lock()
 	defer service.interactions.Unlock()
+	return service.insightsLocked(ctx, request.State, spec)
+}
+
+func (service *Service) insightsLocked(
+	ctx context.Context, state AnalyticalState, spec analytics.InsightsSpec,
+) (InsightsResult, error) {
 	transactions, err := service.insightsInputs(ctx, &spec)
 	if err != nil {
 		return InsightsResult{}, err
@@ -124,7 +130,7 @@ func (service *Service) Insights(
 	if snapshot, snapshotErr := service.effectiveSnapshotReadOnly(); snapshotErr == nil {
 		revision = snapshot.Revision
 	}
-	return InsightsResult{Revision: revision, State: request.State.Clone(), Insights: insights}, nil
+	return InsightsResult{Revision: revision, State: state.Clone(), Insights: insights}, nil
 }
 
 // insightsSpec validates a request before it waits for the interaction lock.

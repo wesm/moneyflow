@@ -195,6 +195,7 @@ test('a failed insights request offers Retry and leaves the table working', asyn
   page,
   server,
 }) => {
+  await openMoneyflow(page, server)
   await page.route('**/view/insights', (route) =>
     route.fulfill({
       status: 500,
@@ -202,7 +203,7 @@ test('a failed insights request offers Retry and leaves the table working', asyn
       body: JSON.stringify({ title: 'Internal Server Error', status: 500, code: 'internal' }),
     }),
   )
-  await openMoneyflow(page, server)
+  await page.keyboard.press('g')
   const failure = page.getByText(/Couldn't load charts/)
   await expect(failure).toBeVisible()
   await expect(page.getByRole('region', { name: 'Charts' })).toHaveCount(0)
@@ -248,14 +249,15 @@ test('a comparison arriving where the strip wraps shifts neither the chart row n
   page,
   server,
 }) => {
+  await page.setViewportSize({ width: 700, height: 844 })
+  await openMoneyflow(page, server)
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
   await page.route('**/view/insights', async (route) => {
     await held
     await route.continue()
   })
-  await page.setViewportSize({ width: 700, height: 844 })
-  await openMoneyflow(page, server, september)
+  await column(page, 'Sep 2026').click()
   const row = page.getByRole('region', { name: 'Charts' })
   const grid = page.getByRole('grid', { name: 'Financial results' })
   await expect(row).toHaveAttribute('aria-busy', 'true')
@@ -822,3 +824,121 @@ for (const theme of ['light', 'dark'] as const) {
     expect(day.violations).toEqual([])
   })
 }
+
+test('initial load renders charts and table in one view request without pop-in or layout shift', async ({
+  page,
+  server,
+}) => {
+  await page.addInitScript(() => {
+    const record = {
+      gridWithoutCharts: false,
+      skeletonSeen: false,
+      busySeen: false,
+      cashflowWithoutNetLine: false,
+      gridYs: [] as number[],
+    }
+    ;(window as unknown as { __initialLoadProbe: typeof record }).__initialLoadProbe = record
+    const check = () => {
+      const grid = document.querySelector('[role="grid"][aria-label="Financial results"]')
+      const chartArea = document.querySelector('.mf-chart-area')
+      if (grid) {
+        if (!chartArea) record.gridWithoutCharts = true
+        const y = Math.round(grid.getBoundingClientRect().y)
+        if (record.gridYs.at(-1) !== y) record.gridYs.push(y)
+      }
+      if (chartArea?.querySelector('.mf-skeleton')) record.skeletonSeen = true
+      if (chartArea?.querySelector('[aria-busy="true"]')) record.busySeen = true
+      if (document.querySelector('[data-column="trend"] .mf-skeleton')) record.skeletonSeen = true
+      const cashflow = document.querySelector('.mf-cashflow')
+      if (cashflow && !cashflow.querySelector('svg.mf-cashflow__lines path.mf-cashflow__net')) {
+        record.cashflowWithoutNetLine = true
+      }
+    }
+    const observer = new MutationObserver(check)
+    observer.observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['aria-busy', 'class'],
+    })
+    const sample = () => {
+      check()
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+
+  const apiCalls = { view: 0, transition: 0, insights: 0 }
+  page.on('request', (request) => {
+    if (request.url().endsWith('/view')) apiCalls.view += 1
+    else if (request.url().endsWith('/view/transition')) apiCalls.transition += 1
+    else if (request.url().endsWith('/view/insights')) apiCalls.insights += 1
+  })
+
+  await openMoneyflow(page, server)
+  await expect(page.locator('.mf-kpis').getByText('Income', { exact: true })).toBeVisible()
+  await expect(page.locator('svg.mf-cashflow__lines path.mf-cashflow__net')).toHaveCount(1)
+  await expect(page.locator('[data-column="trend"] svg').first()).toBeVisible()
+  await expect(page.locator('[data-column="trend"] svg polyline').first()).toBeAttached()
+  // Let several animation frames pass so any delayed shift or follow-up request would register.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
+
+  expect(apiCalls).toEqual({ view: 1, transition: 0, insights: 0 })
+  const initialProbe = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __initialLoadProbe: {
+            gridWithoutCharts: boolean
+            skeletonSeen: boolean
+            busySeen: boolean
+            cashflowWithoutNetLine: boolean
+            gridYs: number[]
+          }
+        }
+      ).__initialLoadProbe,
+  )
+  expect(initialProbe.gridWithoutCharts).toBe(false)
+  expect(initialProbe.skeletonSeen).toBe(false)
+  expect(initialProbe.busySeen).toBe(false)
+  expect(initialProbe.cashflowWithoutNetLine).toBe(false)
+  expect(initialProbe.gridYs.length).toBeGreaterThan(0)
+  // Allow at most a 2 px webfont metric swap; any chart pop-in shifts the grid by hundreds of px.
+  expect(Math.max(...initialProbe.gridYs) - Math.min(...initialProbe.gridYs)).toBeLessThanOrEqual(2)
+
+  // Reloading a currency-scoped URL must also paint charts and table in one view request.
+  apiCalls.view = 0
+  apiCalls.transition = 0
+  apiCalls.insights = 0
+  await page.reload()
+  await expect(page.getByRole('grid', { name: 'Financial results' })).toBeFocused()
+  await expect(page.locator('svg.mf-cashflow__lines path.mf-cashflow__net')).toHaveCount(1)
+  await expect(page.locator('[data-column="trend"] svg').first()).toBeVisible()
+  await expect(page.locator('[data-column="trend"] svg polyline').first()).toBeAttached()
+  expect(apiCalls).toEqual({ view: 1, transition: 0, insights: 0 })
+  const reloadProbe = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __initialLoadProbe: {
+            gridWithoutCharts: boolean
+            skeletonSeen: boolean
+            busySeen: boolean
+            cashflowWithoutNetLine: boolean
+            gridYs: number[]
+          }
+        }
+      ).__initialLoadProbe,
+  )
+  expect(reloadProbe.gridWithoutCharts).toBe(false)
+  expect(reloadProbe.skeletonSeen).toBe(false)
+  expect(reloadProbe.busySeen).toBe(false)
+  expect(reloadProbe.cashflowWithoutNetLine).toBe(false)
+  expect(reloadProbe.gridYs.length).toBeGreaterThan(0)
+  expect(Math.max(...reloadProbe.gridYs) - Math.min(...reloadProbe.gridYs)).toBeLessThanOrEqual(2)
+})
