@@ -291,7 +291,9 @@ export class InsightsCache {
 
   /**
    * Stores insights bundled with a view projection once, so the initial paint already holds
-   * the summary and window series without sending a second request.
+   * the summary and window series without sending a second request. Clears failure markers
+   * satisfied by the accepted response and aborts superseded in-flight requests so late
+   * rejections cannot hide valid bundled data.
    */
   #seed(query: string, expectedRevision: string, response: InsightsResponse): void {
     if (this.#seeded.has(response)) return
@@ -299,10 +301,31 @@ export class InsightsCache {
     if (insightsQuery(response.query) !== query || response.revision !== expectedRevision) return
     if (this.#today !== undefined && response.today < this.#today) return
     const dayChanged = this.#today !== undefined && response.today !== this.#today
+    const hasSummary = response.summary !== undefined
     this.#today = response.today
-    this.#answeredAt = Date.now()
+    if (dayChanged || hasSummary) this.#answeredAt = Date.now()
     if (dayChanged) this.#clear()
     this.#store(query, response)
+    const key = keyOf(query, response.revision)
+    const slot = this.#slots.get(key)
+    const hasAllRows = this.#rows.every((row) => slot?.series.has(row) === true)
+    if (this.#summaryFailed === key && (dayChanged || hasSummary)) this.#summaryFailed = undefined
+    if (this.#seriesFailed === key && (dayChanged || hasAllRows)) this.#seriesFailed = undefined
+    this.#abortSuperseded(key, hasSummary, slot)
+  }
+
+  /** Aborts in-flight requests for `key` whose summary or rows are now present in `slot`. */
+  #abortSuperseded(key: string, hasSummary: boolean, slot: Slot | undefined): void {
+    const kept: Flight[] = []
+    for (const flight of this.#flights) {
+      const superseded =
+        flight.key === key &&
+        ((hasSummary && flight.summary) ||
+          flight.rows.some((row) => slot?.series.has(row) === true))
+      if (superseded) flight.abort.abort()
+      else kept.push(flight)
+    }
+    this.#flights = kept
   }
 
   #store(query: string, response: InsightsResponse): void {
