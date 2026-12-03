@@ -213,6 +213,12 @@
     min-width: 0;
     flex: 1;
   }
+  /* Inline in the embedded strip, so the update timestamp arriving never grows the strip. */
+  .mf-workspace-status .provider-status {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
   .mf-command-bar {
     box-sizing: border-box;
     min-height: var(--header-height);

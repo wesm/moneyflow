@@ -1386,6 +1386,7 @@ export interface components {
       currencies: components['schemas']['CurrencyCount'][]
       detail_rows?: components['schemas']['DetailRow'][] | null
       filters: components['schemas']['ActiveFilters']
+      insights?: components['schemas']['InsightsResponse']
       pending: components['schemas']['PendingSummary']
       /** @enum {string} */
       profile_kind: 'monarch' | 'ynab' | 'simplefin' | 'amazon' | 'local' | 'csv'
@@ -1781,6 +1782,8 @@ export interface components {
     }
     ViewBody: {
       anchor?: string
+      default_currency?: boolean
+      include_insights?: boolean
       query: string
       selection?: string
       window: components['schemas']['Window']

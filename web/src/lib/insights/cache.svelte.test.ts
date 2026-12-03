@@ -446,4 +446,192 @@ describe('InsightsCache', () => {
     expect(cache.status).toBe('idle')
     expect(cache.entry).toBeUndefined()
   })
+
+  it('seeds from bundled projection insights without sending a request', () => {
+    const { cache, calls } = harness()
+    const bundled = testInsights({
+      query: 'cur=USD%3A2&v=1',
+      revision: '1',
+      series: [testSeries('a'), testSeries('b')],
+    })
+    cache.sync({ ...view('cur=USD%3A2&v=1', '1'), insights: bundled }, ['a', 'b'])
+
+    expect(calls).toHaveLength(0)
+    expect(cache.status).toBe('ready')
+    expect(cache.stale).toBe(false)
+    expect(cache.entry?.response).toBe(bundled)
+    expect(cache.seriesFor('a')?.identity).toBe('a')
+    expect(cache.seriesFor('b')?.identity).toBe('b')
+  })
+
+  it('fetches only missing row series when bundled insights cover part of the window', async () => {
+    const { cache, calls } = harness()
+    const bundled = testInsights({
+      query: 'cur=USD%3A2&v=1',
+      revision: '1',
+      series: [testSeries('a')],
+    })
+    cache.sync({ ...view('cur=USD%3A2&v=1', '1'), insights: bundled }, ['a', 'b'])
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.body).toEqual({ query: 'cur=USD%3A2&v=1', rows: ['b'], summary: false })
+    expect(cache.status).toBe('ready')
+    expect(cache.seriesFor('a')?.identity).toBe('a')
+    expect(cache.seriesFor('b')).toBeUndefined()
+    await answer(calls[0])
+    expect(cache.seriesFor('b')?.identity).toBe('b')
+  })
+
+  it('seeds a bundled response only once so aged summaries still recheck', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    try {
+      const { cache, calls } = harness()
+      const bundled = testInsights({
+        query: 'cur=USD%3A2&v=1',
+        revision: '1',
+        today: '2026-10-07',
+        series: [testSeries('a')],
+      })
+      const projected = { ...view('cur=USD%3A2&v=1', '1'), insights: bundled }
+      cache.sync(projected, ['a'])
+      expect(calls).toHaveLength(0)
+
+      now.mockReturnValue(1_000_000 + 5 * 60_000)
+      cache.sync(projected, ['a'])
+      expect(calls).toHaveLength(1)
+      expect(calls[0]?.body).toEqual({ query: 'cur=USD%3A2&v=1', summary: true })
+    } finally {
+      now.mockRestore()
+    }
+  })
+
+  it('ignores mismatched bundled insights and requests matching insights instead', () => {
+    const { cache, calls } = harness()
+    const mismatched = testInsights({
+      query: 'cur=EUR%3A2&v=1',
+      revision: '1',
+      series: [testSeries('a')],
+    })
+    cache.sync({ ...view('cur=USD%3A2&v=1', '1'), insights: mismatched }, ['a'])
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.body).toEqual({ query: 'cur=USD%3A2&v=1', rows: ['a'], summary: true })
+    expect(cache.status).toBe('loading')
+  })
+
+  it('clears a summary failure when bundled insights arrive for the same cache key', async () => {
+    const { cache, calls } = harness()
+    cache.sync(view('cur=USD%3A2&group=category&v=1'), ['a'])
+    calls[0]?.reject(new Error('offline'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(cache.status).toBe('failed')
+
+    // Sorting keeps the same insights key; navigating Back returns bundled insights for that key.
+    cache.sync(view('cur=USD%3A2&group=category&sort=name%3Aasc&v=1'), ['a'])
+    expect(cache.status).toBe('failed')
+
+    // A summary-less bundled response preserves the summary failure.
+    const seriesOnly = testInsights({
+      query: 'cur=USD%3A2&group=category&v=1',
+      revision: '1',
+      series: [testSeries('a')],
+    })
+    delete seriesOnly.summary
+    cache.sync({ ...view('cur=USD%3A2&group=category&v=1'), insights: seriesOnly }, ['a'])
+    expect(cache.status).toBe('failed')
+    expect(calls).toHaveLength(1)
+
+    const bundled = testInsights({
+      query: 'cur=USD%3A2&group=category&v=1',
+      revision: '1',
+      series: [testSeries('a')],
+    })
+    cache.sync({ ...view('cur=USD%3A2&group=category&v=1'), insights: bundled }, ['a'])
+
+    expect(calls).toHaveLength(1)
+    expect(cache.status).toBe('ready')
+    expect(cache.seriesFailed).toBe(false)
+    expect(cache.entry?.response).toBe(bundled)
+    expect(cache.seriesFor('a')?.identity).toBe('a')
+  })
+
+  it('clears a series failure only once bundled insights cover every visible row', async () => {
+    const { cache, calls } = harness()
+    cache.sync(view('cur=USD%3A2&v=1'), ['a'])
+    await answer(calls[0])
+    cache.sync(view('cur=USD%3A2&v=1'), ['a', 'b'])
+    calls[1]?.reject(new Error('offline'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(cache.status).toBe('ready')
+    expect(cache.seriesFailed).toBe(true)
+
+    // Bundled insights that still lack row 'b' keep the series failure intact.
+    const partial = testInsights({
+      query: 'cur=USD%3A2&v=1',
+      revision: '1',
+      series: [testSeries('a')],
+    })
+    cache.sync({ ...view('cur=USD%3A2&v=1'), insights: partial }, ['a', 'b'])
+    expect(cache.seriesFailed).toBe(true)
+    expect(calls).toHaveLength(2)
+
+    // Bundled insights that supply row 'b' clear the series failure with no extra fetch.
+    const complete = testInsights({
+      query: 'cur=USD%3A2&v=1',
+      revision: '1',
+      series: [testSeries('a'), testSeries('b')],
+    })
+    cache.sync({ ...view('cur=USD%3A2&v=1'), insights: complete }, ['a', 'b'])
+    expect(cache.status).toBe('ready')
+    expect(cache.seriesFailed).toBe(false)
+    expect(cache.seriesFor('b')?.identity).toBe('b')
+    expect(calls).toHaveLength(2)
+  })
+
+  it('aborts superseded in-flight requests so late failures cannot hide bundled insights', async () => {
+    const { cache, calls } = harness()
+    cache.sync(view('cur=USD%3A2&v=1'), ['a', 'b'])
+    expect(calls).toHaveLength(1)
+
+    const bundled = testInsights({
+      query: 'cur=USD%3A2&v=1',
+      revision: '1',
+      series: [testSeries('a'), testSeries('b')],
+    })
+    cache.sync({ ...view('cur=USD%3A2&v=1'), insights: bundled }, ['a', 'b'])
+
+    expect(calls[0]?.signal.aborted).toBe(true)
+    calls[0]?.reject(new Error('offline'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(calls).toHaveLength(1)
+    expect(cache.status).toBe('ready')
+    expect(cache.seriesFailed).toBe(false)
+    expect(cache.entry?.response).toBe(bundled)
+  })
+
+  it('replaces a partially superseded in-flight request with a fetch for only missing rows', async () => {
+    const { cache, calls } = harness()
+    cache.sync(view('cur=USD%3A2&v=1'), ['a', 'b'])
+    expect(calls[0]?.body).toEqual({ query: 'cur=USD%3A2&v=1', rows: ['a', 'b'], summary: true })
+
+    const partial = testInsights({
+      query: 'cur=USD%3A2&v=1',
+      revision: '1',
+      series: [testSeries('a')],
+    })
+    cache.sync({ ...view('cur=USD%3A2&v=1'), insights: partial }, ['a', 'b'])
+
+    expect(calls[0]?.signal.aborted).toBe(true)
+    expect(calls).toHaveLength(2)
+    expect(calls[1]?.body).toEqual({ query: 'cur=USD%3A2&v=1', rows: ['b'], summary: false })
+
+    calls[0]?.reject(new Error('offline'))
+    calls[1]?.reject(new Error('offline'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(cache.status).toBe('ready')
+    expect(cache.seriesFailed).toBe(true)
+    expect(cache.entry?.response).toBe(partial)
+  })
 })

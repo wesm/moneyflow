@@ -77,6 +77,13 @@ export interface SearchSnapshot {
   cursorIndex: number
 }
 
+export interface HydrateOptions {
+  /** Initial view query when the history entry has none, such as a host's linked explore view. */
+  initialQuery?: string | undefined
+  /** Ask the server to attach chart insights to the view projection. */
+  includeInsights?: boolean | undefined
+}
+
 export interface ViewController {
   readonly projection: ViewProjection | undefined
   readonly loading: boolean
@@ -96,7 +103,7 @@ export interface ViewController {
   readonly providerWrite: ProviderWriteController
   /** Where the view's query and history state live; it reports back and forward. */
   readonly viewState: ViewStateAdapter
-  hydrate(): Promise<void>
+  hydrate(options?: HydrateOptions): Promise<void>
   /**
    * Rereads the view when the profile may have changed elsewhere. A failure shows a banner and
    * the problem, and resolves `undefined`.
@@ -142,7 +149,10 @@ export interface ViewController {
   commitSearch(snapshot: SearchSnapshot): void
   /** Returns to the view before the search; does nothing once history dropped `snapshot`. */
   restoreSearch(snapshot: SearchSnapshot): void
-  restore(event: Pick<PopStateEvent, 'state'>): Promise<void>
+  restore(
+    event: Pick<PopStateEvent, 'state'>,
+    options?: Pick<HydrateOptions, 'includeInsights'>,
+  ): Promise<void>
   /** Writes a cursor position still waiting for a pause to history now, as the page is left. */
   flushHistory(): void
   /**
@@ -257,6 +267,7 @@ export function createViewController(options: ViewControllerOptions): ViewContro
   let cacheChanges = $state(0)
   let applyTail: Promise<void> = Promise.resolve()
   const prefetchRequests = new SvelteMap<string, AbortController>()
+  let lastIncludeInsights = false
 
   const providerWrite = createProviderWriteController({
     transport: { mutations: client.mutations, status: client.providerWriteStatus },
@@ -316,23 +327,84 @@ export function createViewController(options: ViewControllerOptions): ViewContro
     },
   })
 
-  async function hydrate(): Promise<void> {
-    const query = viewState.query
+  async function hydrate(options?: HydrateOptions): Promise<void> {
+    const includeInsights = options?.includeInsights ?? lastIncludeInsights
+    lastIncludeInsights = includeInsights
+    const query = viewState.query || options?.initialQuery || ''
     const owned = ledger.read(viewState.state)
     let scoping: Promise<void> | undefined
     await requestProjection(
       () =>
         client.view(
-          viewBody(query, owned?.selection, alignedOffset(owned?.cursorIndex ?? 0)),
+          viewBody(query, owned?.selection, alignedOffset(owned?.cursorIndex ?? 0), {
+            defaultCurrency: true,
+            includeInsights,
+          }),
           activeRequest?.signal,
         ),
       (next) => {
+        const busiest = !opening ? busiestCurrency(next) : undefined
+        if (busiest) {
+          scoping = scopeUnpublishedView(next, busiest, owned)
+          return
+        }
         accept(next, 'replace', owned)
-        scoping = openInBusiestCurrency()
       },
-      hydrate,
+      () => hydrate(options),
     )
     await scoping
+  }
+
+  /**
+   * Fallback when a view response ignores `default_currency` and returns an unscoped view for a
+   * profile with currencies. Holds the unscoped projection off screen while switching currency so
+   * the table never renders without the chart area and then jumps down. Falls back to publishing
+   * `unscoped` if the currency transition fails without being superseded.
+   */
+  async function scopeUnpublishedView(
+    unscoped: ViewProjection,
+    busiest: NonNullable<TransitionAction['currency']>,
+    restored?: MoneyflowHistoryState,
+  ): Promise<void> {
+    opening = true
+    try {
+      await hold(
+        (async () => {
+          const body: TransitionBody = {
+            query: unscoped.canonical_query,
+            selection: unscoped.selection,
+            action: 'view.set-currency',
+            currency: busiest,
+            window: { offset: 0, limit: windowSize },
+          }
+          let transitionGeneration = 0
+          const applied = await requestProjection(
+            async () => {
+              transitionGeneration = generation
+              return ensureVisibleWindow(await client.transition(body, activeRequest?.signal))
+            },
+            (next) => {
+              moveToFirstRow()
+              accept(next, 'replace', restored)
+            },
+            async () => {
+              await scopeUnpublishedView(unscoped, busiest, restored)
+            },
+          )
+          if (!applied && !stopped && generation === transitionGeneration) {
+            const keptProblem = problem
+            const keptAnnouncement = announcement
+            accept(unscoped, 'replace', restored)
+            if (keptProblem) {
+              problem = keptProblem
+              announcement = keptAnnouncement
+            }
+          }
+        })(),
+      )
+    } finally {
+      opening = false
+    }
   }
 
   /**
@@ -645,7 +717,12 @@ export function createViewController(options: ViewControllerOptions): ViewContro
     }
   }
 
-  async function restore(event: Pick<PopStateEvent, 'state'>): Promise<void> {
+  async function restore(
+    event: Pick<PopStateEvent, 'state'>,
+    options?: Pick<HydrateOptions, 'includeInsights'>,
+  ): Promise<void> {
+    const includeInsights = options?.includeInsights ?? lastIncludeInsights
+    lastIncludeInsights = includeInsights
     // The browser already left the entry the pending cursor belongs to; keep it for a return.
     const left = dropPendingHistory()
     if (left) leftCursors.set(left.state.sequence, left.state)
@@ -671,17 +748,25 @@ export function createViewController(options: ViewControllerOptions): ViewContro
         async () =>
           ensureVisibleWindow(
             await client.view(
-              viewBody(query, selection, alignedOffset(owned?.cursorIndex ?? 0)),
+              viewBody(query, selection, alignedOffset(owned?.cursorIndex ?? 0), {
+                defaultCurrency: true,
+                includeInsights,
+              }),
               activeRequest?.signal,
             ),
+            includeInsights,
           ),
         (next) => {
+          const busiest = !opening ? busiestCurrency(next) : undefined
+          if (busiest) {
+            // As on a first load: a workspace that comes back from setup restores its view, and
+            // setup can have imported the profile's first transactions.
+            scoping = scopeUnpublishedView(next, busiest, owned)
+            return
+          }
           accept(next, 'replace', owned)
-          // As on a first load: a workspace that comes back from setup restores its view, and
-          // setup can have imported the profile's first transactions.
-          scoping = openInBusiestCurrency()
         },
-        () => restore(event),
+        () => restore(event, options),
       )
     } finally {
       returned?.settle()
@@ -1216,10 +1301,15 @@ export function createViewController(options: ViewControllerOptions): ViewContro
     }
   }
 
-  async function ensureVisibleWindow(next: ViewProjection): Promise<ViewProjection> {
+  async function ensureVisibleWindow(
+    next: ViewProjection,
+    includeInsights = false,
+  ): Promise<ViewProjection> {
     if (next.total_rows === 0 || next.window.count > 0 || next.window.offset === 0) return next
     return await client.view(
-      viewBody(next.canonical_query, next.selection, alignedOffset(next.total_rows - 1)),
+      viewBody(next.canonical_query, next.selection, alignedOffset(next.total_rows - 1), {
+        includeInsights,
+      }),
       activeRequest?.signal,
     )
   }
@@ -1335,11 +1425,18 @@ function failureReason(error: unknown): string {
   return controllerProblem(error).detail
 }
 
-function viewBody(query: string, selection: SelectionValue | undefined, offset: number): ViewBody {
+function viewBody(
+  query: string,
+  selection: SelectionValue | undefined,
+  offset: number,
+  options?: { defaultCurrency?: boolean; includeInsights?: boolean },
+): ViewBody {
   return {
     query,
     ...(selection === undefined ? {} : { selection }),
     window: { offset, limit: windowSize },
+    ...(options?.defaultCurrency ? { default_currency: true } : {}),
+    ...(options?.includeInsights ? { include_insights: true } : {}),
   }
 }
 

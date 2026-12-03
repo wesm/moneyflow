@@ -455,15 +455,25 @@ func (server *Server) register(config Config, mux *http.ServeMux) {
 			Offset: input.Body.Window.Offset, Limit: input.Body.Window.Limit,
 			Anchor: input.Body.Anchor,
 		}
-		projection, err := service.ProjectView(state, selection, window)
+		options := app.ViewOptions{
+			DefaultCurrency: input.Body.DefaultCurrency,
+			IncludeInsights: input.Body.IncludeInsights,
+		}
+		projection, err := service.ProjectViewWithOptions(ctx, state, selection, window, options)
 		warnings := []Warning(nil)
 		if isInvalidHydrationSelection(err) {
 			selection = app.EmptySelection()
-			projection, err = service.ProjectView(state, selection, window)
+			projection, err = service.ProjectViewWithOptions(ctx, state, selection, window, options)
 			warnings = selectionResetWarnings()
 		}
 		if err != nil {
 			return nil, problemFromError(ctx, err)
+		}
+		if options.DefaultCurrency && state.Current.Currency == nil && projection.State.Current.Currency != nil {
+			canonical, err = EncodeViewQuery(projection.State)
+			if err != nil {
+				return nil, problemFromError(ctx, err)
+			}
 		}
 		return &projectionOutput{Body: projectionToWire(projection, canonical, warnings)}, nil
 	})

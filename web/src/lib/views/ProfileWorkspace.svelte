@@ -4,8 +4,9 @@
 </script>
 
 <script lang="ts">
-  import { Button, StatusBar, ThemeToggle, TopBar } from '@kenn-io/kit-ui'
+  import { Button, MEDIA, StatusBar, ThemeToggle, TopBar } from '@kenn-io/kit-ui'
   import { onMount } from 'svelte'
+  import { MediaQuery } from 'svelte/reactivity'
 
   import AppShell from '../../components/AppShell.svelte'
   import { createMoneyflowClient } from '../api/client'
@@ -67,6 +68,7 @@
     controller: supplied,
   }: Props = $props()
   const controller = resolveController()
+  const compact = new MediaQuery(MEDIA.compact)
   let shell = $state<AppShell>()
   let root = $state<HTMLElement>()
   let requested = $state<ViewID>()
@@ -178,7 +180,7 @@
     const unlisten = viewState.listen(() => {
       // Back or Forward leaves the entry the host's initial view was for.
       initial = undefined
-      void controller.restore({ state: viewState.state })
+      void controller.restore({ state: viewState.state }, { includeInsights: !compact.current })
     })
     window.addEventListener('pagehide', leave)
     window.addEventListener('focus', recheck)
@@ -196,9 +198,10 @@
     if (!viewState.query && requested === undefined) initial = initialView
     // A controller kept across setup already holds a view, but Back or Forward during setup can
     // have moved history to another entry, so it shows the current entry's view again.
+    const includeInsights = !compact.current
     const load = controller.projection
-      ? controller.restore({ state: viewState.state })
-      : controller.hydrate()
+      ? controller.restore({ state: viewState.state }, { includeInsights })
+      : controller.hydrate({ initialQuery: initialExploreQuery(initial), includeInsights })
     void load.catch(() => undefined)
     return () => {
       window.clearInterval(statusInterval)
@@ -213,6 +216,21 @@
       if (!supplied) controller.stop()
     }
   })
+
+  /** The canonical query of an initial explore view, so the first request opens directly on it. */
+  function initialExploreQuery(view: ViewID | undefined): string | undefined {
+    switch (view) {
+      case 'category':
+      case 'group':
+      case 'account':
+      case 'time':
+        return `group=${view}&v=1`
+      case 'detail':
+        return 'mode=detail&v=1'
+      default:
+        return undefined
+    }
+  }
 </script>
 
 {#snippet message(problem: NonNullable<ViewController['problem']>)}

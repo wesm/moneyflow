@@ -82,7 +82,8 @@
     return () => current.dispose()
   })
 
-  $effect(() => {
+  // Before paint, so bundled initial insights populate the charts and sparklines on the first frame.
+  $effect.pre(() => {
     syncInsights()
   })
 

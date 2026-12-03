@@ -55,6 +55,7 @@ export class GridScroll {
   // prop update such as a new window of the same view.
   readonly #cursor = $derived.by(() => this.#source.cursorIndex)
   readonly #query = $derived.by(() => this.#projection.canonical_query)
+  readonly #hasScroller = $derived.by(() => this.#source.scroller !== undefined)
   #lastQuery: string | undefined
   readonly #selecting = $derived.by(() => this.#projection.selection_count > 0)
   #wasSelecting = false
@@ -148,6 +149,8 @@ export class GridScroll {
   #followCursor(): void {
     const index = this.#cursor
     const query = this.#query
+    // Track when the parent's bound scroller mounts, without re-triggering on unrelated rerenders.
+    void this.#hasScroller
     if (!this.#source.grid) return
     untrack(() => {
       const newView = this.#lastQuery !== undefined && this.#lastQuery !== query

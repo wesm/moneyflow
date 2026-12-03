@@ -279,4 +279,19 @@ describe('CashflowChart', () => {
     const { column } = setup()
     expect(column('Sep 2026').hasAttribute('aria-describedby')).toBe(false)
   })
+
+  it('measures its plot synchronously on mount so the net line draws on the first frame', () => {
+    const widthSpy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(480)
+    const heightSpy = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(192)
+    try {
+      render(CashflowChart, { entry: chart(), onperiod: vi.fn() })
+      const lines = document.querySelector('svg.mf-cashflow__lines')
+      expect(lines).not.toBeNull()
+      expect(lines?.getAttribute('width')).toBe('480')
+      expect(lines?.querySelector('path.mf-cashflow__net')?.getAttribute('d')).toBeTruthy()
+    } finally {
+      widthSpy.mockRestore()
+      heightSpy.mockRestore()
+    }
+  })
 })

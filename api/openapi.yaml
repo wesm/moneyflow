@@ -1779,6 +1779,8 @@ components:
             - "null"
         filters:
           $ref: "#/components/schemas/ActiveFilters"
+        insights:
+          $ref: "#/components/schemas/InsightsResponse"
         pending:
           $ref: "#/components/schemas/PendingSummary"
         profile_kind:
@@ -2843,6 +2845,10 @@ components:
         anchor:
           maxLength: 4096
           type: string
+        default_currency:
+          type: boolean
+        include_insights:
+          type: boolean
         query:
           maxLength: 65536
           type: string
