@@ -6,6 +6,18 @@ import (
 	"github.com/wesm/moneyflow/internal/domain"
 )
 
+type merchantCollisionError struct {
+	destinationID domain.EntityID
+	requiresMerge bool
+}
+
+func (err merchantCollisionError) Error() string {
+	if err.requiresMerge {
+		return "merchant collision requires the explicit merge destination"
+	}
+	return "new merchant label collides with an existing merchant"
+}
+
 // BuildMerchantOperation resolves one merchant-edit intent into a deterministic journal draft.
 func BuildMerchantOperation(
 	snapshot EffectiveSnapshot,
@@ -70,7 +82,7 @@ func buildMerchantEntityEdit(
 	collision, collided := activeMerchantWithCollisionKey(snapshot.Effective, key)
 	if collided && collision.ID != sourceID {
 		if input.DestinationID == "" || input.DestinationID != collision.ID {
-			return errors.New("merchant collision requires the explicit merge destination")
+			return merchantCollisionError{destinationID: collision.ID, requiresMerge: true}
 		}
 		operation.Type = domain.OperationMerchantMerge
 		operation.Targets = []domain.EntityID{sourceID}
@@ -136,8 +148,8 @@ func buildMerchantReassignment(
 	if err != nil {
 		return err
 	}
-	if _, collided := activeMerchantWithCollisionKey(profile, key); collided {
-		return errors.New("new merchant label collides with an existing merchant")
+	if collision, collided := activeMerchantWithCollisionKey(profile, key); collided {
+		return merchantCollisionError{destinationID: collision.ID}
 	}
 	operation.Reassign.CreatedMerchant = &domain.Merchant{
 		ID: input.DestinationID, Label: label, CollisionKey: key,

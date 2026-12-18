@@ -55,6 +55,8 @@ type CatalogWindowRequest struct {
 	Groups           CollectionWindowRequest
 	Categories       CollectionWindowRequest
 	Merchants        CollectionWindowRequest
+	MerchantQuery    string
+	MerchantID       domain.EntityID
 }
 
 // GroupProjection is one active group plus its effective transaction count.
@@ -232,6 +234,7 @@ func (service *Service) CatalogProjection(
 	if err != nil {
 		return CatalogProjection{}, newAppError(AppStoreCorrupt, state.revision, err)
 	}
+	merchants = filterMerchants(merchants, request.MerchantQuery, request.MerchantID)
 	result := CatalogProjection{Revision: state.revision}
 	result.GroupTotal, result.GroupOffset, result.Groups = len(groups), min(groupOffset, len(groups)), windowGroups(groups, groupOffset, groupLimit)
 	result.CategoryTotal, result.CategoryOffset, result.Categories = len(categories), min(categoryOffset, len(categories)), windowCategories(categories, categoryOffset, categoryLimit)
@@ -654,12 +657,35 @@ func catalogFromTransactions(state toolProjectionState, request CatalogWindowReq
 	if err != nil {
 		return CatalogProjection{}, newAppError(AppStoreCorrupt, state.revision, err)
 	}
+	merchantEntries = filterMerchants(merchantEntries, request.MerchantQuery, request.MerchantID)
 	return CatalogProjection{
 		Revision:   state.revision,
 		GroupTotal: len(groupEntries), GroupOffset: min(groupOffset, len(groupEntries)), Groups: windowGroups(groupEntries, groupOffset, groupLimit),
 		CategoryTotal: len(categoryEntries), CategoryOffset: min(categoryOffset, len(categoryEntries)), Categories: windowCategories(categoryEntries, categoryOffset, categoryLimit),
 		MerchantTotal: len(merchantEntries), MerchantOffset: min(merchantOffset, len(merchantEntries)), Merchants: windowMerchants(merchantEntries, merchantOffset, merchantLimit),
 	}, nil
+}
+
+func filterMerchants(
+	merchants []MerchantProjection,
+	query string,
+	id domain.EntityID,
+) []MerchantProjection {
+	if query == "" && id == "" {
+		return merchants
+	}
+	foldedQuery := strings.ToLower(query)
+	filtered := make([]MerchantProjection, 0, len(merchants))
+	for _, entry := range merchants {
+		if id != "" && entry.Merchant.ID != id {
+			continue
+		}
+		if foldedQuery != "" && !strings.Contains(strings.ToLower(entry.Merchant.Label), foldedQuery) {
+			continue
+		}
+		filtered = append(filtered, entry)
+	}
+	return filtered
 }
 
 func entityLess(leftLabel, leftID, rightLabel, rightID string) bool {

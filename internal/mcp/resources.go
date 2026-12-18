@@ -25,7 +25,7 @@ func registerResources(server *Server, dependencies Dependencies) {
 		return categoriesDocument(ctx, dependencies.Service, CategoriesInput{GroupLimit: intPointer(1_000), CategoryLimit: intPointer(1_000)})
 	})
 	addResource(server, resourceMerchantsTop, "Top Moneyflow merchants", "Top effective merchants by transaction count", func(ctx context.Context) (any, error) {
-		return merchantsDocument(ctx, dependencies.Service, WindowInput{Limit: intPointer(50)})
+		return merchantsDocument(ctx, dependencies.Service, MerchantsInput{Limit: intPointer(50)})
 	})
 	addResource(server, resourceMonthly, "Monthly Moneyflow spending", "Current calendar month effective spending by category", func(ctx context.Context) (any, error) {
 		start, end, err := currentMonth(dependencies.Clock())

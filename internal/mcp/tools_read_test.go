@@ -154,6 +154,36 @@ func TestCalendarDefaultsUseInjectedClockLocation(t *testing.T) {
 	assert.Equal(t, "2026-08-31", monthEnd.String())
 }
 
+func TestGetMerchantsFiltersByQueryAndMerchantID(t *testing.T) {
+	date, err := domain.ParseDate("2026-08-29")
+	require.NoError(t, err)
+	service, err := app.NewService([]domain.Transaction{
+		{ID: "a", ProviderID: "provider-a", Provider: "fixture", Date: date, Account: domain.EntityRef{ID: "account", Name: "Account"}, Merchant: domain.EntityRef{ID: "merchant_alpha", Name: "North Roasters"}, Category: domain.CategoryRef{ID: "category", Name: "Food", GroupID: "group", Group: "Living"}, Amount: domain.Money{Minor: -500, Currency: "USD", Scale: 2}},
+		{ID: "b", ProviderID: "provider-b", Provider: "fixture", Date: date, Account: domain.EntityRef{ID: "account", Name: "Account"}, Merchant: domain.EntityRef{ID: "merchant_beta", Name: "South Bakery"}, Category: domain.CategoryRef{ID: "category", Name: "Food", GroupID: "group", Group: "Living"}, Amount: domain.Money{Minor: -700, Currency: "USD", Scale: 2}},
+	})
+	require.NoError(t, err)
+	client, cleanup := connectReadTestServer(t, service)
+	defer cleanup()
+
+	byQuery, err := client.CallTool(t.Context(), &mcpsdk.CallToolParams{
+		Name: "get_merchants", Arguments: map[string]any{"query": "ROAST"},
+	})
+	require.NoError(t, err)
+	require.False(t, byQuery.IsError)
+	queryDoc := byQuery.StructuredContent.(map[string]any)
+	assert.Equal(t, float64(1), queryDoc["window"].(map[string]any)["total"])
+	assert.Equal(t, "merchant_alpha", queryDoc["merchants"].([]any)[0].(map[string]any)["id"])
+
+	byID, err := client.CallTool(t.Context(), &mcpsdk.CallToolParams{
+		Name: "get_merchants", Arguments: map[string]any{"merchant_id": "merchant_beta"},
+	})
+	require.NoError(t, err)
+	require.False(t, byID.IsError)
+	idDoc := byID.StructuredContent.(map[string]any)
+	assert.Equal(t, float64(1), idDoc["window"].(map[string]any)["total"])
+	assert.Equal(t, "South Bakery", idDoc["merchants"].([]any)[0].(map[string]any)["label"])
+}
+
 func TestReviewDocumentsUseStableSnakeCaseWireTypes(t *testing.T) {
 	date, err := domain.ParseDate("2026-08-29")
 	require.NoError(t, err)

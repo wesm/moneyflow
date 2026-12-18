@@ -45,7 +45,23 @@ func TestMCPMerchantReassignmentRenameAndExplicitMerge(t *testing.T) {
 	mergeArgs := map[string]any{"expected_revision": "3", "merchant_id": "merchant_a", "new_label": "New Merchant"}
 	refused := callWriteTool(t, client, "rename_merchant", mergeArgs)
 	require.True(t, refused.IsError)
+	refusedDoc := refused.StructuredContent.(map[string]any)
+	assert.Equal(t, "invalid_operation", refusedDoc["code"])
+	assert.Equal(t, destination, refusedDoc["conflicting_merchant_id"])
+	assert.Contains(t, refusedDoc["detail"], "already uses that label")
 	assert.Equal(t, uint64(3), service.Revision())
+
+	reassignCollision := callWriteTool(t, client, "reassign_transactions_merchant", map[string]any{
+		"expected_revision":  "3",
+		"transaction_ids":    []string{"transaction_001"},
+		"new_merchant_label": "new merchant",
+	})
+	require.True(t, reassignCollision.IsError)
+	reassignCollisionDoc := reassignCollision.StructuredContent.(map[string]any)
+	assert.Equal(t, "invalid_operation", reassignCollisionDoc["code"])
+	assert.Equal(t, destination, reassignCollisionDoc["conflicting_merchant_id"])
+	assert.Contains(t, reassignCollisionDoc["detail"], "already uses that label")
+
 	mergeArgs["merge_destination_id"] = destination
 	merged := callWriteTool(t, client, "rename_merchant", mergeArgs)
 	require.False(t, merged.IsError, "%v", merged.StructuredContent)
