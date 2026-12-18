@@ -24,12 +24,13 @@ type ImportTransaction struct {
 	// CategoryExternalID is empty only when the protected Uncategorized category applies.
 	CategoryExternalID string
 	// SystemCategoryID selects one installed protected category instead of a provider category.
-	SystemCategoryID EntityID
-	Date             Date
-	Amount           Money
-	Notes            string
-	Hidden           bool
-	Pending          bool
+	SystemCategoryID  EntityID
+	Date              Date
+	Amount            Money
+	Notes             string
+	OriginalStatement string
+	Hidden            bool
+	Pending           bool
 }
 
 // ImportTransactionSplit is one provider-owned split detail attached to a visible parent row.

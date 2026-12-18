@@ -457,11 +457,16 @@ func (client *Client) normalizeTransaction(
 	if err != nil {
 		return domain.ImportTransaction{}, err
 	}
+	var originalStatement string
+	if transaction.PlaidName != nil {
+		originalStatement = strings.TrimSpace(*transaction.PlaidName)
+	}
 	return domain.ImportTransaction{
 		ExternalID: transaction.ID, AccountExternalID: transaction.Account.ID,
 		MerchantExternalID: transaction.Merchant.ID, CategoryExternalID: transaction.Category.ID,
 		Date: date, Amount: amount, Notes: transaction.Notes,
-		Hidden: transaction.HideFromReports, Pending: transaction.Pending,
+		OriginalStatement: originalStatement,
+		Hidden:            transaction.HideFromReports, Pending: transaction.Pending,
 	}, nil
 }
 

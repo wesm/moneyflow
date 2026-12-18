@@ -38,6 +38,8 @@ const (
 	UncategorizedLabel = "Uncategorized"
 	// UncategorizedCollisionKey is the immutable collision key for both protected sentinels.
 	UncategorizedCollisionKey = "uncategorized"
+	// MetadataOriginalStatement stores the raw provider bank-statement description when present.
+	MetadataOriginalStatement = "original_statement"
 )
 
 // Account is one stable local account identity.
