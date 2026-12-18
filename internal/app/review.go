@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/wesm/moneyflow/internal/domain"
+	profilereplay "github.com/wesm/moneyflow/internal/replay"
 )
 
 // MaxReviewTargetLimit bounds one explicit operation-detail request.
@@ -125,7 +126,9 @@ func (service *Service) Review(
 	if window.Limit == 0 {
 		window.Limit = DefaultWindowLimit
 	}
-	projection, targets, found, err := buildReviewProjection(snapshot, window)
+	projection, targets, found, err := buildReviewProjection(
+		snapshot, service.cachedPendingSummary(), window,
+	)
 	if err != nil {
 		return ReviewProjection{}, newAppError(AppStoreCorrupt, snapshot.Revision, err)
 	}
@@ -169,21 +172,33 @@ func reviewSpan(operation domain.Operation, active bool, window ReviewWindow) ta
 
 func buildReviewProjection(
 	snapshot EffectiveSnapshot,
+	pending PendingSummary,
 	window ReviewWindow,
 ) (ReviewProjection, []ReviewTarget, bool, error) {
 	projection := ReviewProjection{
-		Revision: snapshot.Revision, Pending: pendingSummary(snapshot),
+		Revision: snapshot.Revision, Pending: pending,
 		Operations: make([]ReviewOperation, 0, len(snapshot.Journal)),
 	}
 	var detailTargets []ReviewTarget
 	detailFound := window.OperationID == ""
-	state := snapshot.Committed.Clone()
+	var survivors map[domain.EntityID]struct{}
+	for index := range snapshot.Cursor {
+		opType := snapshot.Journal[index].Type
+		if opType == domain.OperationMerchantLabel || opType == domain.OperationMerchantMerge {
+			survivors = make(map[domain.EntityID]struct{}, len(snapshot.Effective.Transactions))
+			for _, transaction := range snapshot.Effective.Transactions {
+				survivors[transaction.ID] = struct{}{}
+			}
+			break
+		}
+	}
+	stepper := profilereplay.NewStepper(snapshot.Committed)
 	for index, operation := range snapshot.Journal {
 		active := index < snapshot.Cursor
 		filterSurvivors := active &&
 			(operation.Type == domain.OperationMerchantLabel || operation.Type == domain.OperationMerchantMerge)
 		affectedCount, affectedWindow := affectedOperationSummary(
-			state, snapshot.Effective, operation, filterSurvivors,
+			stepper, survivors, operation, filterSurvivors,
 			reviewSpan(operation, active, window),
 		)
 		var preview []ReviewTarget
@@ -193,17 +208,18 @@ func buildReviewProjection(
 		} else if active && window.Preview > 0 {
 			preview = affectedWindow
 		}
-		next, err := ApplyOperation(state, operation)
-		if err != nil {
+		hides := operation.Type == domain.OperationTransactionHide &&
+			!steppedFirstTargetHidden(stepper, operation.Targets)
+		beforeVal := reviewBeforeValue(stepper.Profile(), operation, hides)
+		if err := stepper.Apply(operation); err != nil {
 			return ReviewProjection{}, nil, false, fmt.Errorf("review operation[%d]: %w", index, err)
 		}
-		hides := operationHides(state, operation)
-		before, after, effect := reviewValues(state, next, operation, hides)
+		afterVal, effect := reviewAfterValue(stepper.Profile(), operation, hides)
 		summary := ReviewOperation{
 			OperationID: operation.ID, Sequence: operation.Sequence, Type: operation.Type,
 			Label:  ReviewOperationLabel(operation.Type, hides),
 			Active: active, AffectedCount: affectedCount,
-			Before: before, After: after, TaxonomyEffect: effect, Targets: preview,
+			Before: beforeVal, After: afterVal, TaxonomyEffect: effect, Targets: preview,
 		}
 		if filterSurvivors && affectedCount == 0 {
 			summary.Annotation = "affects 0 transactions"
@@ -214,27 +230,20 @@ func buildReviewProjection(
 		} else {
 			projection.InactiveOperations = append(projection.InactiveOperations, summary)
 		}
-		state = next
 	}
 	return projection, detailTargets, detailFound, nil
 }
 
 func affectedOperationSummary(
-	before domain.CommittedProfile,
-	effective domain.CommittedProfile,
+	stepper *profilereplay.Stepper,
+	survivors map[domain.EntityID]struct{},
 	operation domain.Operation,
 	filterSurvivors bool,
 	span targetSpan,
 ) (int, []ReviewTarget) {
-	survivors := make(map[domain.EntityID]struct{}, len(effective.Transactions))
-	if filterSurvivors {
-		for _, transaction := range effective.Transactions {
-			survivors[transaction.ID] = struct{}{}
-		}
-	}
 	count := 0
 	var ids []domain.EntityID
-	visitAffectedByOperation(before, operation, func(id domain.EntityID) bool {
+	stepper.VisitAffected(operation, func(id domain.EntityID) bool {
 		if filterSurvivors {
 			if _, exists := survivors[id]; !exists {
 				return true
@@ -249,34 +258,54 @@ func affectedOperationSummary(
 	if span.offset >= len(ids) {
 		return count, nil
 	}
-	return count, reviewTargets(before, ids, span)
+	return count, reviewTargets(stepper, ids, span)
 }
 
-func reviewValues(
-	before, after domain.CommittedProfile,
+func reviewBeforeValue(
+	before domain.CommittedProfile,
 	operation domain.Operation,
 	hides bool,
-) (string, string, string) {
+) string {
 	switch operation.Type {
 	case domain.OperationMerchantLabel, domain.OperationMerchantMerge:
-		return merchantLabel(before, operation.Targets[0]),
-			merchantReviewAfter(after, operation), "merchant"
-	case domain.OperationCategoryAssign, domain.OperationCategoryCreate:
-		return "", categoryDestinationLabel(after, operation), "category"
+		return merchantLabel(before, operation.Targets[0])
 	case domain.OperationCategoryLabel, domain.OperationCategoryMove,
 		domain.OperationCategoryMerge, domain.OperationCategoryDelete:
-		return categoryLabel(before, operation.Targets[0]),
-			categoryReviewAfter(after, operation), "category"
-	case domain.OperationGroupCreate:
-		return "", operation.Create.Label, "group"
+		return categoryLabel(before, operation.Targets[0])
 	case domain.OperationGroupLabel, domain.OperationGroupMerge, domain.OperationGroupDelete:
-		return groupLabel(before, operation.Targets[0]), groupReviewAfter(after, operation), "group"
-	case domain.OperationMerchantReassign:
-		return "", merchantLabel(after, operation.Reassign.DestinationID), "merchant"
+		return groupLabel(before, operation.Targets[0])
 	case domain.OperationTransactionHide:
-		return hideReviewValues(hides)
+		beforeLabel, _, _ := hideReviewValues(hides)
+		return beforeLabel
 	default:
-		return "", "", ""
+		return ""
+	}
+}
+
+func reviewAfterValue(
+	after domain.CommittedProfile,
+	operation domain.Operation,
+	hides bool,
+) (string, string) {
+	switch operation.Type {
+	case domain.OperationMerchantLabel, domain.OperationMerchantMerge:
+		return merchantReviewAfter(after, operation), "merchant"
+	case domain.OperationCategoryAssign, domain.OperationCategoryCreate:
+		return categoryDestinationLabel(after, operation), "category"
+	case domain.OperationCategoryLabel, domain.OperationCategoryMove,
+		domain.OperationCategoryMerge, domain.OperationCategoryDelete:
+		return categoryReviewAfter(after, operation), "category"
+	case domain.OperationGroupCreate:
+		return operation.Create.Label, "group"
+	case domain.OperationGroupLabel, domain.OperationGroupMerge, domain.OperationGroupDelete:
+		return groupReviewAfter(after, operation), "group"
+	case domain.OperationMerchantReassign:
+		return merchantLabel(after, operation.Reassign.DestinationID), "merchant"
+	case domain.OperationTransactionHide:
+		_, afterLabel, effect := hideReviewValues(hides)
+		return afterLabel, effect
+	default:
+		return "", ""
 	}
 }
 
@@ -353,31 +382,32 @@ func groupLabel(profile domain.CommittedProfile, id domain.EntityID) string {
 // reviewTargets lists the span of the affected transactions in the transaction list's default
 // order, newest first and then by identifier, so the review reads like the list it changes.
 func reviewTargets(
-	profile domain.CommittedProfile,
+	stepper *profilereplay.Stepper,
 	ids []domain.EntityID,
 	span targetSpan,
 ) []ReviewTarget {
-	wanted := make(map[domain.EntityID]struct{}, len(ids))
+	seen := make(map[domain.EntityID]struct{}, len(ids))
+	rows := make([]domain.TransactionRecord, 0, len(ids))
 	for _, id := range ids {
-		wanted[id] = struct{}{}
-	}
-	rows := make([]int, 0, len(ids))
-	for index := range profile.Transactions {
-		if _, exists := wanted[profile.Transactions[index].ID]; exists {
-			rows = append(rows, index)
+		if _, duplicate := seen[id]; duplicate {
+			continue
+		}
+		seen[id] = struct{}{}
+		if tx, ok := stepper.Transaction(id); ok {
+			rows = append(rows, tx)
 		}
 	}
 	if span.offset >= len(rows) {
 		return nil
 	}
-	slices.SortFunc(rows, func(left, right int) int {
-		older, newer := &profile.Transactions[left], &profile.Transactions[right]
-		if comparison := newer.Date.Compare(older.Date); comparison != 0 {
+	slices.SortFunc(rows, func(left, right domain.TransactionRecord) int {
+		if comparison := right.Date.Compare(left.Date); comparison != 0 {
 			return comparison
 		}
-		return strings.Compare(string(older.ID), string(newer.ID))
+		return strings.Compare(string(left.ID), string(right.ID))
 	})
 	rows = rows[span.offset:min(len(rows), span.offset+span.limit)]
+	profile := stepper.Profile()
 	merchants := make(map[domain.EntityID]string, len(profile.Merchants))
 	categories := make(map[domain.EntityID]string, len(profile.Categories))
 	for _, merchant := range profile.Merchants {
@@ -387,8 +417,7 @@ func reviewTargets(
 		categories[category.ID] = category.Label
 	}
 	result := make([]ReviewTarget, 0, len(rows))
-	for _, index := range rows {
-		transaction := &profile.Transactions[index]
+	for _, transaction := range rows {
 		result = append(result, ReviewTarget{
 			TransactionID: transaction.ID, Date: transaction.Date,
 			Merchant: merchants[transaction.MerchantID],

@@ -1,6 +1,9 @@
 package app
 
-import "github.com/wesm/moneyflow/internal/domain"
+import (
+	"github.com/wesm/moneyflow/internal/domain"
+	profilereplay "github.com/wesm/moneyflow/internal/replay"
+)
 
 // OperationKind classifies one staged operation for renderer feedback such as toasts.
 type OperationKind string
@@ -40,12 +43,33 @@ type operationSummary struct {
 	Undoable bool
 }
 
-// summarizeCursorOperation describes a journal operation that undo or redo moved across.
-func summarizeCursorOperation(
-	before domain.CommittedProfile,
+// summarizeSteppedCursorOperation describes a journal operation that undo or redo moved across,
+// using an indexed replay stepper positioned immediately before operation.
+func summarizeSteppedCursorOperation(
+	stepper *profilereplay.Stepper,
 	operation domain.Operation,
 ) operationSummary {
-	return summarizeOperation(before, operation, operationHides(before, operation), true)
+	hides := operation.Type == domain.OperationTransactionHide &&
+		!steppedFirstTargetHidden(stepper, operation.Targets)
+	affected := 0
+	stepper.VisitAffected(operation, func(domain.EntityID) bool {
+		affected++
+		return true
+	})
+	return operationSummary{
+		Kind:     operationKind(operation.Type, hides),
+		Label:    ReviewOperationLabel(operation.Type, hides),
+		Affected: affected,
+		Undoable: true,
+	}
+}
+
+func steppedFirstTargetHidden(stepper *profilereplay.Stepper, targets []domain.EntityID) bool {
+	if len(targets) == 0 {
+		return false
+	}
+	tx, ok := stepper.Transaction(targets[0])
+	return ok && tx.Hidden
 }
 
 func summarizeOperation(
@@ -125,24 +149,4 @@ func operationKind(operationType domain.OperationType, hides bool) OperationKind
 	default:
 		return ""
 	}
-}
-
-// operationHides reports whether a hide operation hides its targets in the state it applies to.
-func operationHides(before domain.CommittedProfile, operation domain.Operation) bool {
-	return operation.Type == domain.OperationTransactionHide &&
-		!firstTargetHidden(before, operation.Targets)
-}
-
-// firstTargetHidden reports the state of a toggle's first target. A toggle only ever covers
-// rows in one state, so the first target decides.
-func firstTargetHidden(before domain.CommittedProfile, targets []domain.EntityID) bool {
-	if len(targets) == 0 {
-		return false
-	}
-	for _, transaction := range before.Transactions {
-		if transaction.ID == targets[0] {
-			return transaction.Hidden
-		}
-	}
-	return false
 }

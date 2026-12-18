@@ -278,14 +278,10 @@ func (service *Service) Mutate(
 		selection = EmptySelection()
 	}
 	if request.OmitProjection {
-		current, snapshotErr := service.effectiveSnapshotReadOnly()
-		if snapshotErr != nil {
-			return MutationResult{}, mapAppError(snapshotErr, next)
-		}
 		return MutationResult{
 			Revision: next, State: plan.State.Clone(), Selection: selection,
 			SelectionDisposition: plan.SelectionDisposition,
-			Pending:              pendingSummary(current),
+			Pending:              service.cachedPendingSummary(),
 		}.withSummary(summary), nil
 	}
 	result, err := service.mutationResult(
@@ -507,14 +503,13 @@ func (service *Service) moveCursor(
 			AppInvalidOperation, current, errors.New("cursor cannot move past the journal boundary"),
 		)
 	}
-	before := snapshot.Committed.Clone()
+	stepper := profilereplay.NewStepper(snapshot.Committed)
 	for _, operation := range snapshot.Journal[:operationIndex] {
-		before, err = ApplyOperation(before, operation)
-		if err != nil {
+		if err = stepper.Apply(operation); err != nil {
 			return MutationResult{}, mapAppError(err, current)
 		}
 	}
-	summary := summarizeCursorOperation(before, snapshot.Journal[operationIndex])
+	summary := summarizeSteppedCursorOperation(stepper, snapshot.Journal[operationIndex])
 	next, err := service.profile.MoveCursor(ctx, expected, direction)
 	if err != nil {
 		return MutationResult{}, service.refreshAfterFailure(ctx, err, current)
@@ -678,91 +673,32 @@ func (service *Service) mutationResult(
 	}
 	return MutationResult{
 		Revision: snapshot.Revision, State: state.Clone(), Selection: selection,
-		SelectionDisposition: disposition, Pending: pendingSummary(snapshot),
+		SelectionDisposition: disposition, Pending: service.cachedPendingSummary(),
 		Capabilities: service.capabilitiesForStateSnapshot(snapshot, state), Projection: projection,
 	}, nil
 }
 
-func pendingSummary(snapshot EffectiveSnapshot) PendingSummary {
+func (service *Service) cachedPendingSummary() PendingSummary {
+	service.mu.RLock()
+	defer service.mu.RUnlock()
+	return service.pendingSummaryLocked()
+}
+
+func (service *Service) pendingSummaryLocked() PendingSummary {
+	if service.snapshot == nil {
+		return PendingSummary{}
+	}
 	return PendingSummary{
-		ActiveOperations:     snapshot.Cursor,
-		InactiveOperations:   len(snapshot.Journal) - snapshot.Cursor,
-		AffectedTransactions: len(affectedTransactionIDs(snapshot)),
+		ActiveOperations:     service.snapshot.Cursor,
+		InactiveOperations:   len(service.snapshot.Journal) - service.snapshot.Cursor,
+		AffectedTransactions: len(service.localPending),
 	}
 }
 
 func affectedTransactionIDs(snapshot EffectiveSnapshot) map[domain.EntityID]struct{} {
-	result := make(map[domain.EntityID]struct{})
-	direct := true
-	for _, operation := range snapshot.Journal[:snapshot.Cursor] {
-		if !operationHasExactTransactionTargets(operation) {
-			direct = false
-			break
-		}
-		for _, target := range operation.Targets {
-			result[target] = struct{}{}
-		}
-	}
-	if direct {
-		return result
-	}
-	clear(result)
-	state := snapshot.Committed.Clone()
-	for _, operation := range snapshot.Journal[:snapshot.Cursor] {
-		for _, id := range affectedByOperation(state, operation) {
-			result[id] = struct{}{}
-		}
-		next, err := ApplyOperation(state, operation)
-		if err == nil {
-			state = next
-		}
-	}
-	return result
-}
-
-func operationHasExactTransactionTargets(operation domain.Operation) bool {
-	switch operation.Type {
-	case domain.OperationMerchantReassign,
-		domain.OperationCategoryAssign,
-		domain.OperationTransactionHide,
-		domain.OperationTransactionDelete:
-		return true
-	case domain.OperationCategoryCreate:
-		if operation.Create == nil {
-			return false
-		}
-		for _, target := range operation.Targets {
-			if target == operation.Create.EntityID {
-				return false
-			}
-		}
-		return true
-	case domain.OperationMerchantLabel,
-		domain.OperationMerchantMerge,
-		domain.OperationCategoryLabel,
-		domain.OperationCategoryMove,
-		domain.OperationCategoryMerge,
-		domain.OperationCategoryDelete,
-		domain.OperationGroupCreate,
-		domain.OperationGroupLabel,
-		domain.OperationGroupMerge,
-		domain.OperationGroupDelete:
-		return false
-	default:
-		return false
-	}
-}
-
-func affectedByOperation(
-	profile domain.CommittedProfile,
-	operation domain.Operation,
-) []domain.EntityID {
-	var result []domain.EntityID
-	visitAffectedByOperation(profile, operation, func(id domain.EntityID) bool {
-		result = append(result, id)
-		return true
-	})
-	return result
+	return profilereplay.AffectedTransactionIDs(
+		snapshot.Committed, snapshot.Journal[:snapshot.Cursor],
+	)
 }
 
 func visitAffectedByOperation(
@@ -771,4 +707,16 @@ func visitAffectedByOperation(
 	visit func(domain.EntityID) bool,
 ) {
 	profilereplay.VisitAffectedByOperation(profile, operation, visit)
+}
+
+func affectedByOperation(
+	profile domain.CommittedProfile,
+	operation domain.Operation,
+) []domain.EntityID {
+	var ids []domain.EntityID
+	visitAffectedByOperation(profile, operation, func(id domain.EntityID) bool {
+		ids = append(ids, id)
+		return true
+	})
+	return ids
 }
