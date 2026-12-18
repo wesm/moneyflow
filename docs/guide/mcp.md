@@ -70,7 +70,7 @@ the server opened; any other value fails with `profile_not_found`.
 
 | Tool | Purpose |
 | --- | --- |
-| `search_transactions` | Search effective transactions with literal text matching. |
+| `search_transactions` | Search effective transactions with literal text matching across merchant, category, notes, and `original_statement`. |
 | `get_transactions` | Return a filtered effective transaction window. |
 | `get_spending_summary` | Summarize effective expenses by category or merchant. |
 | `get_insights` | Return chart data for one view; see [chart insights](#chart-insights). |

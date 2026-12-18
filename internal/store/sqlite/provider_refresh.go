@@ -778,11 +778,15 @@ func validateCandidateMaterialization(
 		if !categoryExists || category.Retired {
 			return errors.New("refresh candidate transaction category is not active")
 		}
+		var metadata map[string]string
+		if imported.OriginalStatement != "" {
+			metadata = map[string]string{domain.MetadataOriginalStatement: imported.OriginalStatement}
+		}
 		expectedTransactions[id] = domain.TransactionRecord{
 			ID: id, Provider: binding.Kind, ProviderID: imported.ExternalID,
 			AccountID: accountID, MerchantID: merchantID, CategoryID: categoryID,
 			Date: imported.Date, Amount: imported.Amount, Notes: imported.Notes,
-			Hidden: imported.Hidden, Pending: imported.Pending,
+			Hidden: imported.Hidden, Pending: imported.Pending, Metadata: metadata,
 		}
 	}
 	for _, transaction := range committed.Transactions {
@@ -792,6 +796,9 @@ func validateCandidateMaterialization(
 		}
 		if transaction.Metadata["split"] != expected.Metadata["split"] {
 			return errors.New("refresh candidate transaction split marker is not materialized")
+		}
+		if transaction.Metadata[domain.MetadataOriginalStatement] != expected.Metadata[domain.MetadataOriginalStatement] {
+			return errors.New("refresh candidate transaction original statement is not materialized")
 		}
 		transaction.Metadata, expected.Metadata = nil, nil
 		if !reflect.DeepEqual(transaction, expected) {

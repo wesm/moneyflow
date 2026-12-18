@@ -19,7 +19,7 @@ type AccountInfoInput struct {
 
 type SearchTransactionsInput struct {
 	ProfileArgument
-	Query  string `json:"query" jsonschema:"literal text to find in merchant, category, or notes"`
+	Query  string `json:"query" jsonschema:"literal text to find in merchant, category, notes, or original statement"`
 	Offset int    `json:"offset,omitempty" jsonschema:"zero-based result offset"`
 	Limit  *int   `json:"limit,omitempty" jsonschema:"result count, from 1 through 1000"`
 }
@@ -133,15 +133,16 @@ type ConfirmRefreshInput struct {
 }
 
 type TransactionDocument struct {
-	ID       string         `json:"id"`
-	Date     string         `json:"date"`
-	Account  Entity         `json:"account"`
-	Merchant Entity         `json:"merchant"`
-	Category CategoryEntity `json:"category"`
-	Money    Money          `json:"money"`
-	Notes    string         `json:"notes,omitempty"`
-	Hidden   bool           `json:"hidden"`
-	Pending  bool           `json:"pending"`
+	ID                string         `json:"id"`
+	Date              string         `json:"date"`
+	Account           Entity         `json:"account"`
+	Merchant          Entity         `json:"merchant"`
+	Category          CategoryEntity `json:"category"`
+	Money             Money          `json:"money"`
+	Notes             string         `json:"notes,omitempty"`
+	OriginalStatement string         `json:"original_statement,omitempty"`
+	Hidden            bool           `json:"hidden"`
+	Pending           bool           `json:"pending"`
 }
 
 type Entity struct {
@@ -406,7 +407,9 @@ func transactionDocument(transaction domain.Transaction) TransactionDocument {
 		Account:  Entity{ID: transaction.Account.ID, Label: transaction.Account.Name},
 		Merchant: Entity{ID: transaction.Merchant.ID, Label: transaction.Merchant.Name},
 		Category: CategoryEntity{ID: transaction.Category.ID, Label: transaction.Category.Name, GroupID: transaction.Category.GroupID, GroupLabel: transaction.Category.Group},
-		Money:    MoneyDocument(transaction.Amount), Notes: transaction.Notes, Hidden: transaction.Hidden, Pending: transaction.Pending,
+		Money:    MoneyDocument(transaction.Amount), Notes: transaction.Notes,
+		OriginalStatement: transaction.Metadata[domain.MetadataOriginalStatement],
+		Hidden:            transaction.Hidden, Pending: transaction.Pending,
 	}
 }
 

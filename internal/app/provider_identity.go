@@ -360,11 +360,15 @@ func (planner *identityPlanner) planTransactions() error {
 			existing.Provider != planner.input.Provider {
 			return fmt.Errorf("plan provider identities: transaction local ID %q is already active", localID)
 		}
+		var metadata map[string]string
+		if imported.OriginalStatement != "" {
+			metadata = map[string]string{domain.MetadataOriginalStatement: imported.OriginalStatement}
+		}
 		planner.transactions[localID] = domain.TransactionRecord{
 			ID: localID, ProviderID: imported.ExternalID, Provider: planner.input.Provider,
 			AccountID: accountID, MerchantID: merchantID, CategoryID: categoryID,
 			Date: imported.Date, Amount: imported.Amount, Notes: imported.Notes,
-			Hidden: imported.Hidden, Pending: imported.Pending,
+			Hidden: imported.Hidden, Pending: imported.Pending, Metadata: metadata,
 		}
 		planner.imported[domain.EntityKindTransaction][imported.ExternalID] = struct{}{}
 	}

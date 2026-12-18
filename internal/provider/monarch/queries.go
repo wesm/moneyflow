@@ -48,6 +48,7 @@ query GetTransactionsList(
       pending
       date
       hideFromReports
+      plaidName
       notes
       category { id }
       merchant { id name }

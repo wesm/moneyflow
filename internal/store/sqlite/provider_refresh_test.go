@@ -1037,3 +1037,35 @@ func providerRefreshProposals(candidate domain.ImportSnapshot) map[string]domain
 	}
 	return result
 }
+
+func TestProviderRefreshPersistsOriginalStatementInMetadata(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	profileStore, err := Open(ctx, temporaryPaths(t), DefaultOptions)
+	require.NoError(t, err)
+	profile := profileStore.(*profile)
+	t.Cleanup(func() { require.NoError(t, profile.Close()) })
+
+	now := time.Date(2026, time.August, 30, 12, 0, 0, 0, time.UTC)
+	candidate := providerRefreshCandidate(t, now)
+	candidate.Transactions[0].OriginalStatement = "SQ *CORNER ROASTERS #042"
+	binding := store.ProviderBinding{
+		Kind: "monarch", Namespace: "monarch", RemoteProfileID: "household-1",
+		Currency: "USD", Scale: 2, BoundAt: now,
+	}
+	acquireProviderRefreshLease(t, profile, "owner-1", now)
+	_, err = profile.ApplyProviderRefresh(ctx, store.AtomicRefreshRequest{
+		ExpectedGeneration: 0, LeaseOwnerID: "owner-1", Binding: &binding,
+		Candidate: candidate, ProposedIDs: providerRefreshProposals(candidate), ObservedAt: now,
+	}, app.BuildProviderRefreshPlanReference)
+	require.NoError(t, err)
+
+	loaded, err := profile.Load(ctx)
+	require.NoError(t, err)
+	require.Len(t, loaded.Committed.Transactions, 1)
+	assert.Equal(
+		t,
+		"SQ *CORNER ROASTERS #042",
+		loaded.Committed.Transactions[0].Metadata[domain.MetadataOriginalStatement],
+	)
+}
