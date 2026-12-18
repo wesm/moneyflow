@@ -77,7 +77,7 @@ the server opened; any other value fails with `profile_not_found`.
 | `get_categories` | List active category groups and categories. |
 | `get_merchants` | List active merchants and exact totals. |
 | `get_account_info` | Return credential-blind local profile information. |
-| `get_uncategorized_transactions` | Return effective uncategorized transactions. |
+| `get_uncategorized_transactions` | Return effective uncategorized transactions, including provider uncategorized categories, optionally filtered by `start_date`, `end_date`, and `merchant`. |
 | `find_duplicates` | Group likely duplicate committed transactions; see [duplicates](#find-duplicates). |
 | `get_amazon_order_details` | Return bounded Amazon enrichment for one transaction. |
 | `get_transaction_details` | Return committed details for one transaction. |

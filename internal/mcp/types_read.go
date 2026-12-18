@@ -92,9 +92,11 @@ type WindowInput struct {
 
 type UncategorizedInput struct {
 	ProfileArgument
-	Merchant string `json:"merchant,omitempty"`
-	Offset   int    `json:"offset,omitempty"`
-	Limit    *int   `json:"limit,omitempty"`
+	StartDate string `json:"start_date,omitempty"`
+	EndDate   string `json:"end_date,omitempty"`
+	Merchant  string `json:"merchant,omitempty"`
+	Offset    int    `json:"offset,omitempty"`
+	Limit     *int   `json:"limit,omitempty"`
 }
 
 type TransactionDetailsInput struct {
