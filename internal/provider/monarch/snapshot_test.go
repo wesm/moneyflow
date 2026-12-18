@@ -46,6 +46,31 @@ func TestSnapshotFetchesBothPartitionsAndExcludesPendingAfterIntegrity(t *testin
 	assert.Equal(t, 2, server.CompleteScans())
 }
 
+func TestSnapshotNormalizesPlaidNameToOriginalStatement(t *testing.T) {
+	t.Parallel()
+
+	rawStatement := "  SQ *CORNER ROASTERS 1234  "
+	blankStatement := "   "
+	withStatement := snapshotTransaction("transaction-a", false, false)
+	withStatement.PlaidName = &rawStatement
+	withoutStatement := snapshotTransaction("transaction-b", false, false)
+	withoutStatement.PlaidName = &blankStatement
+	nilStatement := snapshotTransaction("transaction-c", false, false)
+	nilStatement.PlaidName = nil
+
+	server := newSnapshotServer(t, snapshotScenario{
+		Visible: []Transaction{withStatement, withoutStatement, nilStatement},
+		Hidden:  []Transaction{},
+	})
+	client := newSnapshotClient(t, server)
+	snapshot, err := client.fetchSnapshot(t.Context(), nil)
+	require.NoError(t, err)
+	require.Len(t, snapshot.Transactions, 3)
+	assert.Equal(t, "SQ *CORNER ROASTERS 1234", snapshot.Transactions[0].OriginalStatement)
+	assert.Empty(t, snapshot.Transactions[1].OriginalStatement)
+	assert.Empty(t, snapshot.Transactions[2].OriginalStatement)
+}
+
 func TestSnapshotRequestsTheFetchWindowOnEveryTransactionPage(t *testing.T) {
 	t.Parallel()
 

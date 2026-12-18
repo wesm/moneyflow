@@ -154,6 +154,51 @@ func TestCalendarDefaultsUseInjectedClockLocation(t *testing.T) {
 	assert.Equal(t, "2026-08-31", monthEnd.String())
 }
 
+func TestTransactionDocumentsExposeAndSearchOriginalStatement(t *testing.T) {
+	date, err := domain.ParseDate("2026-08-29")
+	require.NoError(t, err)
+	service, err := app.NewService([]domain.Transaction{
+		{
+			ID: "tx_raw", ProviderID: "provider-raw", Provider: "monarch", Date: date,
+			Account:  domain.EntityRef{ID: "account", Name: "Account"},
+			Merchant: domain.EntityRef{ID: "merchant_a", Name: "Friendly Merchant"},
+			Category: domain.CategoryRef{ID: "category", Name: "Food", GroupID: "group", Group: "Living"},
+			Amount:   domain.Money{Minor: -1250, Currency: "USD", Scale: 2},
+			Metadata: map[string]string{domain.MetadataOriginalStatement: "POS DEBIT *CORNER STORE 9981"},
+		},
+		{
+			ID: "tx_plain", ProviderID: "provider-plain", Provider: "monarch", Date: date,
+			Account:  domain.EntityRef{ID: "account", Name: "Account"},
+			Merchant: domain.EntityRef{ID: "merchant_b", Name: "Other Store"},
+			Category: domain.CategoryRef{ID: "category", Name: "Food", GroupID: "group", Group: "Living"},
+			Amount:   domain.Money{Minor: -500, Currency: "USD", Scale: 2},
+		},
+	})
+	require.NoError(t, err)
+	client, cleanup := connectReadTestServer(t, service)
+	defer cleanup()
+
+	searched, err := client.CallTool(t.Context(), &mcpsdk.CallToolParams{
+		Name: "search_transactions", Arguments: map[string]any{"query": "corner store 9981"},
+	})
+	require.NoError(t, err)
+	require.False(t, searched.IsError)
+	searchDoc := searched.StructuredContent.(map[string]any)
+	assert.Equal(t, float64(1), searchDoc["total"])
+	row := searchDoc["transactions"].([]any)[0].(map[string]any)
+	assert.Equal(t, "tx_raw", row["id"])
+	assert.Equal(t, "POS DEBIT *CORNER STORE 9981", row["original_statement"])
+
+	details, err := client.CallTool(t.Context(), &mcpsdk.CallToolParams{
+		Name: "get_transaction_details", Arguments: map[string]any{"transaction_id": "tx_plain"},
+	})
+	require.NoError(t, err)
+	require.False(t, details.IsError)
+	txDoc := details.StructuredContent.(map[string]any)["transaction"].(map[string]any)
+	_, hasStatement := txDoc["original_statement"]
+	assert.False(t, hasStatement)
+}
+
 func TestReviewDocumentsUseStableSnakeCaseWireTypes(t *testing.T) {
 	date, err := domain.ParseDate("2026-08-29")
 	require.NoError(t, err)
