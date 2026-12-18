@@ -31,8 +31,8 @@ func registerReadTools(server *Server) {
 		func(ctx context.Context, dependencies Dependencies, input CategoriesInput) (any, error) {
 			return categoriesDocument(ctx, dependencies.Service, input)
 		})
-	registerTool(server, "get_merchants", "List active merchants and exact totals.", true,
-		func(ctx context.Context, dependencies Dependencies, input WindowInput) (any, error) {
+	registerTool(server, "get_merchants", "List active merchants and exact totals, optionally filtered by query or merchant_id.", true,
+		func(ctx context.Context, dependencies Dependencies, input MerchantsInput) (any, error) {
 			return merchantsDocument(ctx, dependencies.Service, input)
 		})
 	registerTool(server, "get_account_info", "Return credential-blind local profile information.", true,
@@ -346,11 +346,12 @@ func categoriesDocument(ctx context.Context, service *app.Service, input Categor
 	return document, nil
 }
 
-func merchantsDocument(ctx context.Context, service *app.Service, input WindowInput) (MerchantsDocument, error) {
+func merchantsDocument(ctx context.Context, service *app.Service, input MerchantsInput) (MerchantsDocument, error) {
 	limit := defaultedLimit(input.Limit, 100)
 	projection, err := service.CatalogProjection(ctx, app.CatalogWindowRequest{
 		Groups: app.CollectionWindowRequest{Limit: 1}, Categories: app.CollectionWindowRequest{Limit: 1},
-		Merchants: app.CollectionWindowRequest{Offset: input.Offset, Limit: limit},
+		Merchants:     app.CollectionWindowRequest{Offset: input.Offset, Limit: limit},
+		MerchantQuery: input.Query, MerchantID: domain.EntityID(input.MerchantID),
 	})
 	if err != nil {
 		return MerchantsDocument{}, err

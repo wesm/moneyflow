@@ -137,6 +137,47 @@ func TestToolSpendingSummaryScansBeyondReturnWindow(t *testing.T) {
 	assert.Equal(t, int64(-1_001), summary.Groups[0].Total.Minor)
 }
 
+func TestToolCatalogFiltersMerchantsByQueryAndID(t *testing.T) {
+	t.Parallel()
+
+	first := toolTransaction(t, "transaction_a", "2026-08-01", "Alpha Roasters", "Food", "", -500, "USD", 2)
+	second := toolTransaction(t, "transaction_b", "2026-08-02", "Beta Coffee", "Food", "", -700, "USD", 2)
+	third := toolTransaction(t, "transaction_c", "2026-08-03", "Gamma Roasters", "Food", "", -900, "USD", 2)
+	service, err := app.NewService([]domain.Transaction{first, second, third})
+	require.NoError(t, err)
+
+	byQuery, err := service.CatalogProjection(t.Context(), app.CatalogWindowRequest{
+		Groups: app.CollectionWindowRequest{Limit: 1}, Categories: app.CollectionWindowRequest{Limit: 1},
+		Merchants:     app.CollectionWindowRequest{Limit: 10},
+		MerchantQuery: "roast",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 2, byQuery.MerchantTotal)
+	require.Len(t, byQuery.Merchants, 2)
+	assert.Equal(t, "Alpha Roasters", byQuery.Merchants[0].Merchant.Label)
+	assert.Equal(t, "Gamma Roasters", byQuery.Merchants[1].Merchant.Label)
+
+	byID, err := service.CatalogProjection(t.Context(), app.CatalogWindowRequest{
+		Groups: app.CollectionWindowRequest{Limit: 1}, Categories: app.CollectionWindowRequest{Limit: 1},
+		Merchants:  app.CollectionWindowRequest{Limit: 10},
+		MerchantID: domain.EntityID(second.Merchant.ID),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 1, byID.MerchantTotal)
+	require.Len(t, byID.Merchants, 1)
+	assert.Equal(t, domain.EntityID(second.Merchant.ID), byID.Merchants[0].Merchant.ID)
+
+	disjoint, err := service.CatalogProjection(t.Context(), app.CatalogWindowRequest{
+		Groups: app.CollectionWindowRequest{Limit: 1}, Categories: app.CollectionWindowRequest{Limit: 1},
+		Merchants:     app.CollectionWindowRequest{Limit: 10},
+		MerchantQuery: "roast",
+		MerchantID:    domain.EntityID(second.Merchant.ID),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 0, disjoint.MerchantTotal)
+	assert.Empty(t, disjoint.Merchants)
+}
+
 func toolTransaction(
 	t *testing.T,
 	id, date, merchant, category, notes string,

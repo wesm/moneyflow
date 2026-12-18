@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/wesm/moneyflow/internal/domain"
 	"github.com/wesm/moneyflow/internal/provider"
 	"github.com/wesm/moneyflow/internal/store"
 )
@@ -92,11 +93,12 @@ func ProviderErrorDetail(code provider.ErrorCode) string {
 //
 //nolint:revive // The App prefix distinguishes this contract from WebError and MutationError.
 type AppError struct {
-	Code            AppErrorCode
-	Detail          string
-	CurrentRevision uint64
-	Selection       SelectionValue
-	cause           error
+	Code                  AppErrorCode
+	Detail                string
+	CurrentRevision       uint64
+	Selection             SelectionValue
+	ConflictingMerchantID domain.EntityID
+	cause                 error
 }
 
 func (failure *AppError) Error() string {
@@ -126,13 +128,24 @@ func newAppError(code AppErrorCode, current uint64, cause error) *AppError {
 			detail += " " + provider.DataInvalidDetail(reason)
 		}
 	}
+	var conflictingMerchantID domain.EntityID
 	if code == AppInvalidOperation {
 		if reason, ok := store.InvalidOperationReasonOf(cause); ok {
 			detail += " " + store.InvalidOperationDetail(reason)
 		}
+		var collision merchantCollisionError
+		if errors.As(cause, &collision) {
+			conflictingMerchantID = collision.destinationID
+			if collision.requiresMerge {
+				detail = "Another active merchant already uses that label. Merge into the existing merchant instead."
+			} else {
+				detail = "Another active merchant already uses that label. Reassign to the existing merchant instead."
+			}
+		}
 	}
 	return &AppError{
-		Code: code, Detail: detail, CurrentRevision: current, cause: cause,
+		Code: code, Detail: detail, CurrentRevision: current,
+		ConflictingMerchantID: conflictingMerchantID, cause: cause,
 	}
 }
 

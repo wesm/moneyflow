@@ -84,10 +84,12 @@ type CategoriesInput struct {
 	CategoryLimit  *int `json:"category_limit,omitempty"`
 }
 
-type WindowInput struct {
+type MerchantsInput struct {
 	ProfileArgument
-	Offset int  `json:"offset,omitempty"`
-	Limit  *int `json:"limit,omitempty"`
+	Query      string `json:"query,omitempty" jsonschema:"case-insensitive literal substring to match merchant labels"`
+	MerchantID string `json:"merchant_id,omitempty" jsonschema:"exact merchant ID from get_merchants or transactions"`
+	Offset     int    `json:"offset,omitempty"`
+	Limit      *int   `json:"limit,omitempty"`
 }
 
 type UncategorizedInput struct {
