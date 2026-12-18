@@ -135,22 +135,12 @@ func executeEditDocument(ctx context.Context, service *app.Service, request app.
 }
 
 func editMerchantByID(ctx context.Context, service *app.Service, expected uint64, id string) (app.MerchantProjection, error) {
-	for offset := 0; ; offset += app.MaxToolRows {
-		catalog, err := service.CatalogProjection(ctx, app.CatalogWindowRequest{
-			ExpectedRevision: expected, Groups: app.CollectionWindowRequest{Limit: 1}, Categories: app.CollectionWindowRequest{Limit: 1},
-			Merchants: app.CollectionWindowRequest{Offset: offset, Limit: app.MaxToolRows},
-		})
-		if err != nil {
-			return app.MerchantProjection{}, err
-		}
-		for _, entry := range catalog.Merchants {
-			if string(entry.Merchant.ID) == id {
-				return entry, nil
-			}
-		}
-		if offset+len(catalog.Merchants) >= catalog.MerchantTotal {
-			break
-		}
+	entry, found, err := service.MerchantProjectionByID(ctx, expected, domain.EntityID(id))
+	if err != nil {
+		return app.MerchantProjection{}, err
 	}
-	return app.MerchantProjection{}, newAppInputError(service.Revision(), errors.New("merchant is missing or retired"))
+	if !found {
+		return app.MerchantProjection{}, newAppInputError(service.Revision(), errors.New("merchant is missing or retired"))
+	}
+	return entry, nil
 }

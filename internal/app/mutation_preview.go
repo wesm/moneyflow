@@ -88,7 +88,7 @@ func (service *Service) PreviewMutation(
 	return MutationPreview{
 		Revision: snapshot.Revision, AffectedCount: len(rows), Window: resultWindow,
 		Rows:                 append([]MutationPreviewRow(nil), rows[start:end]...),
-		SelectionDisposition: plan.SelectionDisposition, Pending: pendingSummary(snapshot),
+		SelectionDisposition: plan.SelectionDisposition, Pending: service.cachedPendingSummary(),
 	}, nil
 }
 

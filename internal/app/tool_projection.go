@@ -239,6 +239,82 @@ func (service *Service) CatalogProjection(
 	return result, nil
 }
 
+// MerchantProjectionByID returns one active merchant and its exact partitioned totals without
+// projecting or sorting the full catalog.
+func (service *Service) MerchantProjectionByID(
+	ctx context.Context,
+	expected uint64,
+	id domain.EntityID,
+) (MerchantProjection, bool, error) {
+	service.interactions.Lock()
+	defer service.interactions.Unlock()
+	if _, err := service.refreshLocked(ctx); err != nil {
+		return MerchantProjection{}, false, err
+	}
+	service.mu.RLock()
+	revision := uint64(0)
+	if service.snapshot != nil {
+		revision = service.snapshot.Revision
+	}
+	if expected != 0 && expected != revision {
+		service.mu.RUnlock()
+		return MerchantProjection{}, false, newAppError(
+			AppRevisionConflict, revision, errors.New("tool projection revision is stale"),
+		)
+	}
+	var found bool
+	var entry MerchantProjection
+	if service.snapshot != nil {
+		merchant, ok := merchantWithID(service.snapshot.Effective, id)
+		if !ok || merchant.Retired {
+			service.mu.RUnlock()
+			return MerchantProjection{}, false, nil
+		}
+		entry.Merchant = merchant
+		found = true
+	}
+	totals := make(map[string]domain.Money)
+	for _, transaction := range service.transactions {
+		if domain.EntityID(transaction.Merchant.ID) != id {
+			continue
+		}
+		if !found {
+			key, _ := domain.CollisionKey(transaction.Merchant.Name)
+			entry.Merchant = domain.Merchant{
+				ID: id, Label: transaction.Merchant.Name, CollisionKey: key,
+			}
+			found = true
+		}
+		entry.TransactionCount++
+		partitionKey := string(transaction.Amount.Currency) + "\x00" + string(rune(transaction.Amount.Scale))
+		total := totals[partitionKey]
+		if total.Currency == "" {
+			total = domain.Money{Currency: transaction.Amount.Currency, Scale: transaction.Amount.Scale}
+		}
+		var err error
+		total, err = total.Add(transaction.Amount)
+		if err != nil {
+			service.mu.RUnlock()
+			return MerchantProjection{}, false, newAppError(AppStoreCorrupt, revision, err)
+		}
+		totals[partitionKey] = total
+	}
+	service.mu.RUnlock()
+	if !found {
+		return MerchantProjection{}, false, nil
+	}
+	for _, total := range totals {
+		entry.Totals = append(entry.Totals, total)
+	}
+	sort.Slice(entry.Totals, func(left, right int) bool {
+		if entry.Totals[left].Currency != entry.Totals[right].Currency {
+			return entry.Totals[left].Currency < entry.Totals[right].Currency
+		}
+		return entry.Totals[left].Scale < entry.Totals[right].Scale
+	})
+	return entry, true, nil
+}
+
 // AccountProjection returns a current credential-blind profile summary.
 func (service *Service) AccountProjection(
 	ctx context.Context,
@@ -420,7 +496,7 @@ func (service *Service) toolProjectionState(ctx context.Context, expected uint64
 	}
 	if service.snapshot != nil {
 		state.snapshot = cloneEffectiveSnapshot(*service.snapshot)
-		state.pending = pendingSummary(*state.snapshot)
+		state.pending = service.pendingSummaryLocked()
 		state.providerState = providerStatusFromState(service.providerState, service.profileKind)
 		state.writeState = providerWriteStatusFromState(service.providerState)
 	}
