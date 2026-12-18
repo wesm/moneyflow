@@ -211,6 +211,41 @@ func TestToolCatalogFiltersMerchantsByQueryAndID(t *testing.T) {
 	assert.Empty(t, retiredLookup.Merchants)
 }
 
+func TestMerchantProjectionByIDMatchesCatalogAndChecksRevision(t *testing.T) {
+	t.Parallel()
+
+	profile := newMemoryProfile(t, 5)
+	primaryID := profile.snapshot.Committed.Merchants[0].ID
+	retiredID := profile.snapshot.Committed.Merchants[1].ID
+	firstAmount := profile.snapshot.Committed.Transactions[0].Amount
+	secondAmount := domain.Money{Minor: -200, Currency: "EUR", Scale: 2}
+	profile.snapshot.Committed.Transactions[1].MerchantID = primaryID
+	profile.snapshot.Committed.Transactions[1].Amount = secondAmount
+	profile.snapshot.Committed.Merchants[1].Retired = true
+	service, err := app.NewProfileService(t.Context(), profile)
+	require.NoError(t, err)
+
+	merchant, found, err := service.MerchantProjectionByID(t.Context(), 5, primaryID)
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, primaryID, merchant.Merchant.ID)
+	assert.Equal(t, 2, merchant.TransactionCount)
+	assert.Equal(t, []domain.Money{secondAmount, firstAmount}, merchant.Totals)
+
+	_, found, err = service.MerchantProjectionByID(t.Context(), 5, retiredID)
+	require.NoError(t, err)
+	assert.False(t, found)
+
+	_, found, err = service.MerchantProjectionByID(t.Context(), 5, "merchant_missing")
+	require.NoError(t, err)
+	assert.False(t, found)
+
+	_, _, err = service.MerchantProjectionByID(t.Context(), 4, primaryID)
+	require.Error(t, err)
+	var appErr *app.AppError
+	require.ErrorAs(t, err, &appErr)
+	assert.Equal(t, app.AppRevisionConflict, appErr.Code)
+}
 func toolTransaction(
 	t *testing.T,
 	id, date, merchant, category, notes string,

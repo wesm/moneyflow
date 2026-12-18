@@ -358,7 +358,7 @@ func (service *Service) decorateEditState(projection *WebProjection) {
 		return
 	}
 	projection.Revision = snapshot.Revision
-	projection.Pending = pendingSummary(snapshot)
+	projection.Pending = service.cachedPendingSummary()
 	projection.Capabilities = service.capabilitiesForStateSnapshot(snapshot, projection.State)
 	for _, capability := range projection.Capabilities {
 		if capability.Available {
