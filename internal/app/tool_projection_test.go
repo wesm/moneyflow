@@ -246,6 +246,57 @@ func TestMerchantProjectionByIDMatchesCatalogAndChecksRevision(t *testing.T) {
 	require.ErrorAs(t, err, &appErr)
 	assert.Equal(t, app.AppRevisionConflict, appErr.Code)
 }
+
+func TestToolTransactionWindowUncategorizedMatchesSystemAndProviderCategories(t *testing.T) {
+	t.Parallel()
+
+	systemUncat := toolTransaction(t, "tx_system", "2026-01-10", "Alpha Store", "Uncategorized", "", -1000, "USD", 2)
+	systemUncat.Category.ID = string(domain.UncategorizedCategoryID)
+
+	providerUncat := toolTransaction(t, "tx_provider", "2026-02-15", "Beta Store", "Uncategorized · 5b02", "", -2000, "USD", 2)
+	providerUncat.Category.ID = "category_provider_uncat"
+
+	similarNamed := toolTransaction(t, "tx_other", "2026-02-15", "Gamma Store", "Uncategorized Notes", "", -3000, "USD", 2)
+	similarNamed.Category.ID = "category_notes"
+
+	normal := toolTransaction(t, "tx_food", "2026-02-20", "Delta Diner", "Food", "", -4000, "USD", 2)
+
+	service, err := app.NewService([]domain.Transaction{systemUncat, providerUncat, similarNamed, normal})
+	require.NoError(t, err)
+
+	allUncat, err := service.TransactionWindow(t.Context(), app.TransactionWindowRequest{
+		Filter: app.TransactionFilter{UncategorizedOnly: true, IncludeHidden: true},
+		Limit:  20,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"tx_provider", "tx_system"}, transactionIDsFromWindow(allUncat))
+
+	febStart, err := domain.ParseDate("2026-02-01")
+	require.NoError(t, err)
+	febEnd, err := domain.ParseDate("2026-02-28")
+	require.NoError(t, err)
+	febOnly, err := service.TransactionWindow(t.Context(), app.TransactionWindowRequest{
+		Filter: app.TransactionFilter{
+			UncategorizedOnly: true,
+			StartDate:         &febStart,
+			EndDate:           &febEnd,
+			IncludeHidden:     true,
+		},
+		Limit: 20,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"tx_provider"}, transactionIDsFromWindow(febOnly))
+
+	_, err = service.TransactionWindow(t.Context(), app.TransactionWindowRequest{
+		Filter: app.TransactionFilter{
+			UncategorizedOnly: true,
+			CategoryID:        domain.UncategorizedCategoryID,
+		},
+		Limit: 20,
+	})
+	require.Error(t, err)
+}
+
 func toolTransaction(
 	t *testing.T,
 	id, date, merchant, category, notes string,
