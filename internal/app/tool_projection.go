@@ -19,6 +19,7 @@ type TransactionFilter struct {
 	LiteralQuery      string
 	CategoryID        domain.EntityID
 	CategoryLabel     string
+	UncategorizedOnly bool
 	MerchantSubstring string
 	MinAmount         *domain.Money
 	MaxAmount         *domain.Money
@@ -441,6 +442,9 @@ func validateTransactionFilter(filter TransactionFilter) error {
 	if filter.CategoryID != "" && filter.CategoryLabel != "" {
 		return errors.New("category ID and label are mutually exclusive")
 	}
+	if filter.UncategorizedOnly && (filter.CategoryID != "" || filter.CategoryLabel != "") {
+		return errors.New("uncategorized filter is mutually exclusive with category filters")
+	}
 	if filter.MinAmount != nil && filter.MaxAmount != nil {
 		if filter.MinAmount.Currency != filter.MaxAmount.Currency || filter.MinAmount.Scale != filter.MaxAmount.Scale {
 			return errors.New("amount bounds use different money partitions")
@@ -499,7 +503,8 @@ func matchesToolTransaction(
 	if filter.StartDate != nil && transaction.Date.Compare(*filter.StartDate) < 0 ||
 		filter.EndDate != nil && transaction.Date.Compare(*filter.EndDate) > 0 ||
 		!filter.IncludeHidden && transaction.Hidden ||
-		categoryID != "" && transaction.Category.ID != string(categoryID) {
+		categoryID != "" && transaction.Category.ID != string(categoryID) ||
+		filter.UncategorizedOnly && !isUncategorizedCategory(transaction.Category) {
 		return false
 	}
 	if query != "" && !strings.Contains(strings.ToLower(transaction.Merchant.Name), query) &&
@@ -521,6 +526,18 @@ func matchesToolTransaction(
 		}
 	}
 	return true
+}
+
+func isUncategorizedCategory(category domain.CategoryRef) bool {
+	if category.ID == string(domain.UncategorizedCategoryID) {
+		return true
+	}
+	folded := strings.ToLower(strings.TrimSpace(category.Name))
+	if folded == domain.UncategorizedCollisionKey {
+		return true
+	}
+	suffix, ok := strings.CutPrefix(folded, domain.UncategorizedCollisionKey+providerSuffixSeparator)
+	return ok && validSuffixMaterial(suffix)
 }
 
 func sortToolTransactions(rows []domain.Transaction) {
