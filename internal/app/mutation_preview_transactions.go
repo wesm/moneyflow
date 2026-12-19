@@ -107,7 +107,7 @@ func previewTransactionMutation(service *Service, snapshot EffectiveSnapshot, re
 	}
 	preview := MutationPreview{
 		Revision: snapshot.Revision, AffectedCount: len(ids), Window: resultWindow,
-		Rows: rows, SelectionDisposition: plan.SelectionDisposition, Pending: pendingSummary(snapshot),
+		Rows: rows, SelectionDisposition: plan.SelectionDisposition, Pending: service.cachedPendingSummary(),
 	}
 	if request.Action == ActionManageCategories || request.Action == ActionManageGroups {
 		preview.Taxonomy = previewTaxonomyChanges(snapshot.Effective, after, request.Input.EntityID, window)

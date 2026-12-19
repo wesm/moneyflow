@@ -60,11 +60,7 @@ func (service *Service) CapabilitiesForState(state ViewState) []Capability {
 
 // Pending returns the current profile-global journal summary.
 func (service *Service) Pending() PendingSummary {
-	snapshot, err := service.effectiveSnapshot()
-	if err != nil {
-		return PendingSummary{}
-	}
-	return pendingSummary(snapshot)
+	return service.cachedPendingSummary()
 }
 
 func capabilitiesForSnapshot(snapshot EffectiveSnapshot) []Capability {
