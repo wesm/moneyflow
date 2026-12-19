@@ -608,15 +608,20 @@ func matchesToolTransaction(
 	return true
 }
 
+// isUncategorizedCategory matches the protected Uncategorized sentinel, any category
+// normalized to "uncategorized", and provider-disambiguated "Uncategorized · <hex>" labels.
 func isUncategorizedCategory(category domain.CategoryRef) bool {
 	if category.ID == string(domain.UncategorizedCategoryID) {
 		return true
 	}
-	folded := strings.ToLower(strings.TrimSpace(category.Name))
-	if folded == domain.UncategorizedCollisionKey {
+	key, err := domain.CollisionKey(category.Name)
+	if err != nil {
+		return false
+	}
+	if key == domain.UncategorizedCollisionKey {
 		return true
 	}
-	suffix, ok := strings.CutPrefix(folded, domain.UncategorizedCollisionKey+providerSuffixSeparator)
+	suffix, ok := strings.CutPrefix(key, domain.UncategorizedCollisionKey+providerSuffixSeparator)
 	return ok && validSuffixMaterial(suffix)
 }
 

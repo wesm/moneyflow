@@ -39,7 +39,7 @@ func registerReadTools(server *Server) {
 		func(ctx context.Context, dependencies Dependencies, input AccountInfoInput) (any, error) {
 			return accountDocument(ctx, dependencies, input)
 		})
-	registerTool(server, "get_uncategorized_transactions", "Return effective uncategorized transactions, optionally filtered by date range and merchant.", true,
+	registerTool(server, "get_uncategorized_transactions", "Return effective uncategorized transactions (including provider uncategorized categories and hidden rows), optionally filtered by inclusive date range and merchant.", true,
 		func(ctx context.Context, dependencies Dependencies, input UncategorizedInput) (any, error) {
 			return uncategorizedDocument(ctx, dependencies.Service, input)
 		})
@@ -452,25 +452,13 @@ func spendingDates(clock func() time.Time, startText, endText string) (*domain.D
 }
 
 func uncategorizedDocument(ctx context.Context, service *app.Service, input UncategorizedInput) (TransactionWindowDocument, error) {
-	filter := app.TransactionFilter{
-		UncategorizedOnly: true,
-		MerchantSubstring: input.Merchant,
-		IncludeHidden:     true,
+	filter, err := transactionFilter(TransactionFilterInput{
+		StartDate: input.StartDate, EndDate: input.EndDate, Merchant: input.Merchant,
+	})
+	if err != nil {
+		return TransactionWindowDocument{}, newAppInputError(service.Revision(), err)
 	}
-	if input.StartDate != "" {
-		value, err := domain.ParseDate(input.StartDate)
-		if err != nil {
-			return TransactionWindowDocument{}, newAppInputError(service.Revision(), err)
-		}
-		filter.StartDate = &value
-	}
-	if input.EndDate != "" {
-		value, err := domain.ParseDate(input.EndDate)
-		if err != nil {
-			return TransactionWindowDocument{}, newAppInputError(service.Revision(), err)
-		}
-		filter.EndDate = &value
-	}
+	filter.UncategorizedOnly = true
 	limit := defaultedLimit(input.Limit, 100)
 	window, err := service.TransactionWindow(ctx, app.TransactionWindowRequest{Filter: filter, Offset: input.Offset, Limit: limit})
 	if err != nil {
