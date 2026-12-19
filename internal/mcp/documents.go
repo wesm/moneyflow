@@ -57,11 +57,12 @@ func MoneyDocument(value domain.Money) Money {
 // ErrorDocument is the stable business-failure envelope returned to MCP clients.
 type ErrorDocument struct {
 	Header
-	Code            string `json:"code"`
-	Detail          string `json:"detail"`
-	CurrentRevision string `json:"current_revision,omitempty"`
-	NextEligible    string `json:"next_eligible,omitempty"`
-	CorrelationID   string `json:"correlation_id,omitempty"`
+	Code                  string `json:"code"`
+	Detail                string `json:"detail"`
+	CurrentRevision       string `json:"current_revision,omitempty"`
+	ConflictingMerchantID string `json:"conflicting_merchant_id,omitempty"`
+	NextEligible          string `json:"next_eligible,omitempty"`
+	CorrelationID         string `json:"correlation_id,omitempty"`
 }
 
 // ApplicationErrorDocument maps only renderer-safe application failures.
@@ -75,6 +76,9 @@ func ApplicationErrorDocument(err error, revision uint64) (ErrorDocument, bool) 
 	}
 	if failure.CurrentRevision != 0 {
 		document.CurrentRevision = strconv.FormatUint(failure.CurrentRevision, 10)
+	}
+	if failure.ConflictingMerchantID != "" {
+		document.ConflictingMerchantID = string(failure.ConflictingMerchantID)
 	}
 	return document, true
 }

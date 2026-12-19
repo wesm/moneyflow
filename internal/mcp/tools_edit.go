@@ -55,7 +55,7 @@ func registerTransactionEditTools(server *Server) {
 			}
 			return executeEditDocument(ctx, dependencies.Service, request, input.DryRun)
 		})
-	registerTool(server, "rename_merchant", "Stage a whole-merchant rename by stable ID. Merging requires merge_destination_id. Does not commit.", false,
+	registerTool(server, "rename_merchant", "Stage a whole-merchant rename by stable ID. On collision, pass conflicting_merchant_id as merge_destination_id. Does not commit.", false,
 		func(ctx context.Context, dependencies Dependencies, input RenameMerchantInput) (any, error) {
 			expected, err := parseMutationRevision(dependencies.Service, input.ExpectedRevision)
 			if err != nil {

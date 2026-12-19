@@ -75,7 +75,7 @@ the server opened; any other value fails with `profile_not_found`.
 | `get_spending_summary` | Summarize effective expenses by category or merchant. |
 | `get_insights` | Return chart data for one view; see [chart insights](#chart-insights). |
 | `get_categories` | List active category groups and categories. |
-| `get_merchants` | List active merchants and exact totals. |
+| `get_merchants` | List active merchants and exact totals, optionally filtered by case-insensitive `query` and/or exact `merchant_id` (both must match when combined). |
 | `get_account_info` | Return credential-blind local profile information. |
 | `get_uncategorized_transactions` | Return effective uncategorized transactions. |
 | `find_duplicates` | Group likely duplicate committed transactions; see [duplicates](#find-duplicates). |
@@ -157,8 +157,8 @@ resending the edit automatically.
 | --- | --- |
 | `update_transaction_category` | One `transaction_id`, with a category ID or name. |
 | `batch_update_category` | `transaction_ids`, with a category ID or name. |
-| `reassign_transactions_merchant` | `transaction_ids`, with exactly one of existing `merchant_id` or `new_merchant_label`. |
-| `rename_merchant` | Whole `merchant_id` and `new_label`; a collision requires the explicit `merge_destination_id`. |
+| `reassign_transactions_merchant` | `transaction_ids`, with exactly one of existing `merchant_id` or `new_merchant_label`; a `new_merchant_label` collision returns `conflicting_merchant_id` to pass as `merchant_id`. |
+| `rename_merchant` | Whole `merchant_id` and `new_label`; a collision returns `conflicting_merchant_id` and requires the explicit `merge_destination_id`. |
 | `toggle_transactions_hidden` | `transaction_ids`; hides the visible members of a mixed selection, otherwise flips hidden state, as the TUI does. Pending hide toggles are cancelled only when they changed every target. |
 | `delete_transactions` | `transaction_ids`; stages an undoable deletion without sending a provider request. |
 | `manage_category` | Create, rename, move, merge, or delete a category on a local, Amazon, or SimpleFIN profile. |

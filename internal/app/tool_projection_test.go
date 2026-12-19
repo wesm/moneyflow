@@ -137,6 +137,80 @@ func TestToolSpendingSummaryScansBeyondReturnWindow(t *testing.T) {
 	assert.Equal(t, int64(-1_001), summary.Groups[0].Total.Minor)
 }
 
+func TestToolCatalogFiltersMerchantsByQueryAndID(t *testing.T) {
+	t.Parallel()
+
+	first := toolTransaction(t, "transaction_a", "2026-08-01", "Alpha Roasters", "Food", "", -500, "USD", 2)
+	second := toolTransaction(t, "transaction_b", "2026-08-02", "Beta Coffee", "Food", "", -700, "USD", 2)
+	third := toolTransaction(t, "transaction_c", "2026-08-03", "Gamma Roasters", "Food", "", -900, "USD", 2)
+	service, err := app.NewService([]domain.Transaction{first, second, third})
+	require.NoError(t, err)
+
+	byQuery, err := service.CatalogProjection(t.Context(), app.CatalogWindowRequest{
+		Groups: app.CollectionWindowRequest{Limit: 1}, Categories: app.CollectionWindowRequest{Limit: 1},
+		Merchants:     app.CollectionWindowRequest{Limit: 10},
+		MerchantQuery: "roast",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 2, byQuery.MerchantTotal)
+	require.Len(t, byQuery.Merchants, 2)
+	assert.Equal(t, "Alpha Roasters", byQuery.Merchants[0].Merchant.Label)
+	assert.Equal(t, "Gamma Roasters", byQuery.Merchants[1].Merchant.Label)
+
+	byID, err := service.CatalogProjection(t.Context(), app.CatalogWindowRequest{
+		Groups: app.CollectionWindowRequest{Limit: 1}, Categories: app.CollectionWindowRequest{Limit: 1},
+		Merchants:  app.CollectionWindowRequest{Limit: 10},
+		MerchantID: domain.EntityID(second.Merchant.ID),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 1, byID.MerchantTotal)
+	require.Len(t, byID.Merchants, 1)
+	assert.Equal(t, domain.EntityID(second.Merchant.ID), byID.Merchants[0].Merchant.ID)
+
+	disjoint, err := service.CatalogProjection(t.Context(), app.CatalogWindowRequest{
+		Groups: app.CollectionWindowRequest{Limit: 1}, Categories: app.CollectionWindowRequest{Limit: 1},
+		Merchants:     app.CollectionWindowRequest{Limit: 10},
+		MerchantQuery: "roast",
+		MerchantID:    domain.EntityID(second.Merchant.ID),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 0, disjoint.MerchantTotal)
+	assert.Empty(t, disjoint.Merchants)
+
+	// Exercise the durable-profile CatalogProjection path, retired exclusion, collision-key match, and windowing.
+	profile := newMemoryProfile(t, 5)
+	profile.snapshot.Committed.Merchants[0].Label = "Straße Roasters"
+	profile.snapshot.Committed.Merchants[0].CollisionKey = "strasse roasters"
+	retiredID := profile.snapshot.Committed.Merchants[1].ID
+	profile.snapshot.Committed.Merchants[1].Retired = true
+	profile.snapshot.Committed.Transactions[1].MerchantID = profile.snapshot.Committed.Merchants[0].ID
+	profileService, err := app.NewProfileService(t.Context(), profile)
+	require.NoError(t, err)
+
+	normalized, err := profileService.CatalogProjection(t.Context(), app.CatalogWindowRequest{
+		ExpectedRevision: 5,
+		Groups:           app.CollectionWindowRequest{Limit: 1},
+		Categories:       app.CollectionWindowRequest{Limit: 1},
+		Merchants:        app.CollectionWindowRequest{Offset: 0, Limit: 1},
+		MerchantQuery:    "  STRASSE  ",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 1, normalized.MerchantTotal)
+	require.Len(t, normalized.Merchants, 1)
+	assert.Equal(t, profile.snapshot.Committed.Merchants[0].ID, normalized.Merchants[0].Merchant.ID)
+
+	retiredLookup, err := profileService.CatalogProjection(t.Context(), app.CatalogWindowRequest{
+		ExpectedRevision: 5,
+		Groups:           app.CollectionWindowRequest{Limit: 1},
+		Categories:       app.CollectionWindowRequest{Limit: 1},
+		Merchants:        app.CollectionWindowRequest{Limit: 10},
+		MerchantID:       retiredID,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 0, retiredLookup.MerchantTotal)
+	assert.Empty(t, retiredLookup.Merchants)
+}
+
 func toolTransaction(
 	t *testing.T,
 	id, date, merchant, category, notes string,
