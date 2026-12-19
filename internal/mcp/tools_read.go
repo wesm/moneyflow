@@ -356,7 +356,11 @@ func merchantsDocument(ctx context.Context, service *app.Service, input Merchant
 	if err != nil {
 		return MerchantsDocument{}, err
 	}
-	document := MerchantsDocument{Header: NewHeader(StatusOK, projection.Revision), Window: CollectionWindow{Total: projection.MerchantTotal, Offset: projection.MerchantOffset, Limit: limit, Returned: len(projection.Merchants)}}
+	document := MerchantsDocument{
+		Header:    NewHeader(StatusOK, projection.Revision),
+		Window:    CollectionWindow{Total: projection.MerchantTotal, Offset: projection.MerchantOffset, Limit: limit, Returned: len(projection.Merchants)},
+		Merchants: make([]MerchantDocument, 0, len(projection.Merchants)),
+	}
 	for _, entry := range projection.Merchants {
 		merchant := MerchantDocument{ID: string(entry.Merchant.ID), Label: entry.Merchant.Label, TransactionCount: entry.TransactionCount}
 		for _, total := range entry.Totals {

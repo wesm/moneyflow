@@ -675,13 +675,18 @@ func filterMerchants(
 		return merchants
 	}
 	foldedQuery := strings.ToLower(query)
+	collisionQuery, collisionErr := domain.CollisionKey(query)
 	filtered := make([]MerchantProjection, 0, len(merchants))
 	for _, entry := range merchants {
 		if id != "" && entry.Merchant.ID != id {
 			continue
 		}
-		if foldedQuery != "" && !strings.Contains(strings.ToLower(entry.Merchant.Label), foldedQuery) {
-			continue
+		if foldedQuery != "" {
+			literalMatch := strings.Contains(strings.ToLower(entry.Merchant.Label), foldedQuery)
+			collisionMatch := collisionErr == nil && strings.Contains(entry.Merchant.CollisionKey, collisionQuery)
+			if !literalMatch && !collisionMatch {
+				continue
+			}
 		}
 		filtered = append(filtered, entry)
 	}

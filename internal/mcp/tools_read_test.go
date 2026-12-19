@@ -182,6 +182,17 @@ func TestGetMerchantsFiltersByQueryAndMerchantID(t *testing.T) {
 	idDoc := byID.StructuredContent.(map[string]any)
 	assert.Equal(t, float64(1), idDoc["window"].(map[string]any)["total"])
 	assert.Equal(t, "South Bakery", idDoc["merchants"].([]any)[0].(map[string]any)["label"])
+
+	noMatch, err := client.CallTool(t.Context(), &mcpsdk.CallToolParams{
+		Name: "get_merchants", Arguments: map[string]any{"query": "nonexistent"},
+	})
+	require.NoError(t, err)
+	require.False(t, noMatch.IsError)
+	noMatchDoc := noMatch.StructuredContent.(map[string]any)
+	assert.Equal(t, float64(0), noMatchDoc["window"].(map[string]any)["total"])
+	merchantsList, ok := noMatchDoc["merchants"].([]any)
+	require.True(t, ok, "empty merchants list must encode as [] instead of null")
+	assert.Empty(t, merchantsList)
 }
 
 func TestReviewDocumentsUseStableSnakeCaseWireTypes(t *testing.T) {
