@@ -239,6 +239,85 @@ func TestTransactionDocumentsExposeAndSearchOriginalStatement(t *testing.T) {
 	_, hasStatement := txDoc["original_statement"]
 	assert.False(t, hasStatement)
 }
+
+func TestGetUncategorizedTransactionsSupportsDateRangeAndProviderUncategorized(t *testing.T) {
+	jan, err := domain.ParseDate("2026-01-12")
+	require.NoError(t, err)
+	feb, err := domain.ParseDate("2026-02-18")
+	require.NoError(t, err)
+	mar, err := domain.ParseDate("2026-03-05")
+	require.NoError(t, err)
+	service, err := app.NewService([]domain.Transaction{
+		{
+			ID: "tx_jan_hidden", ProviderID: "provider-jan", Provider: "fixture", Date: jan,
+			Account:  domain.EntityRef{ID: "account", Name: "Account"},
+			Merchant: domain.EntityRef{ID: "merchant_a", Name: "Alpha Cafe"},
+			Category: domain.CategoryRef{ID: string(domain.UncategorizedCategoryID), Name: "Uncategorized", GroupID: string(domain.UncategorizedGroupID), Group: "Uncategorized"},
+			Amount:   domain.Money{Minor: -500, Currency: "USD", Scale: 2},
+			Hidden:   true,
+		},
+		{
+			ID: "tx_feb", ProviderID: "provider-feb", Provider: "fixture", Date: feb,
+			Account:  domain.EntityRef{ID: "account", Name: "Account"},
+			Merchant: domain.EntityRef{ID: "merchant_b", Name: "Beta Market"},
+			Category: domain.CategoryRef{ID: "category_provider_uncat", Name: "Uncategorized · 5b02", GroupID: "group_other", Group: "Other"},
+			Amount:   domain.Money{Minor: -900, Currency: "USD", Scale: 2},
+		},
+		{
+			ID: "tx_mar", ProviderID: "provider-mar", Provider: "fixture", Date: mar,
+			Account:  domain.EntityRef{ID: "account", Name: "Account"},
+			Merchant: domain.EntityRef{ID: "merchant_b", Name: "Beta Market"},
+			Category: domain.CategoryRef{ID: "category_provider_uncat", Name: "Uncategorized · 5b02", GroupID: "group_other", Group: "Other"},
+			Amount:   domain.Money{Minor: -1100, Currency: "USD", Scale: 2},
+		},
+		{
+			ID: "tx_cat", ProviderID: "provider-cat", Provider: "fixture", Date: feb,
+			Account:  domain.EntityRef{ID: "account", Name: "Account"},
+			Merchant: domain.EntityRef{ID: "merchant_c", Name: "Beta Market"},
+			Category: domain.CategoryRef{ID: "category_food", Name: "Food", GroupID: "group_living", Group: "Living"},
+			Amount:   domain.Money{Minor: -1200, Currency: "USD", Scale: 2},
+		},
+	})
+	require.NoError(t, err)
+	client, cleanup := connectReadTestServer(t, service)
+	defer cleanup()
+
+	rowIDs := func(args map[string]any) []string {
+		result, callErr := client.CallTool(t.Context(), &mcpsdk.CallToolParams{
+			Name: "get_uncategorized_transactions", Arguments: args,
+		})
+		require.NoError(t, callErr)
+		require.False(t, result.IsError, "%v", result.StructuredContent)
+		rows := result.StructuredContent.(map[string]any)["transactions"].([]any)
+		ids := make([]string, len(rows))
+		for i, row := range rows {
+			ids[i] = row.(map[string]any)["id"].(string)
+		}
+		return ids
+	}
+
+	// Includes hidden uncategorized rows and provider uncategorized categories.
+	assert.Equal(t, []string{"tx_mar", "tx_feb", "tx_jan_hidden"}, rowIDs(map[string]any{}))
+	// Start-only, end-only, same-day inclusive, and bounded + merchant filters.
+	assert.Equal(t, []string{"tx_mar", "tx_feb"}, rowIDs(map[string]any{"start_date": "2026-02-01"}))
+	assert.Equal(t, []string{"tx_feb", "tx_jan_hidden"}, rowIDs(map[string]any{"end_date": "2026-02-28"}))
+	assert.Equal(t, []string{"tx_feb"}, rowIDs(map[string]any{"start_date": "2026-02-18", "end_date": "2026-02-18"}))
+	assert.Equal(t, []string{"tx_feb"}, rowIDs(map[string]any{"start_date": "2026-02-01", "end_date": "2026-02-28", "merchant": "beta"}))
+
+	for _, invalid := range []map[string]any{
+		{"start_date": "not-a-date"},
+		{"end_date": "not-a-date"},
+		{"start_date": "2026-03-01", "end_date": "2026-02-01"},
+	} {
+		result, callErr := client.CallTool(t.Context(), &mcpsdk.CallToolParams{
+			Name: "get_uncategorized_transactions", Arguments: invalid,
+		})
+		require.NoError(t, callErr)
+		assert.True(t, result.IsError, "expected error for %v", invalid)
+		assert.Equal(t, "invalid_operation", result.StructuredContent.(map[string]any)["code"])
+	}
+}
+
 func TestReviewDocumentsUseStableSnakeCaseWireTypes(t *testing.T) {
 	date, err := domain.ParseDate("2026-08-29")
 	require.NoError(t, err)

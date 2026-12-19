@@ -246,6 +246,77 @@ func TestMerchantProjectionByIDMatchesCatalogAndChecksRevision(t *testing.T) {
 	require.ErrorAs(t, err, &appErr)
 	assert.Equal(t, app.AppRevisionConflict, appErr.Code)
 }
+
+func TestToolTransactionWindowUncategorizedMatchesSystemAndProviderCategories(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		id       string
+		date     string
+		catID    string
+		catLabel string
+		want     bool
+	}{
+		{id: "tx_system", date: "2026-01-10", catID: string(domain.UncategorizedCategoryID), catLabel: "Uncategorized", want: true},
+		{id: "tx_plain_non_system", date: "2026-01-20", catID: "category_plain_uncat", catLabel: "Uncategorized", want: true},
+		{id: "tx_provider_hex", date: "2026-02-15", catID: "category_provider_uncat", catLabel: "Uncategorized · 5b02", want: true},
+		{id: "tx_provider_upper_space", date: "2026-02-16", catID: "category_provider_upper", catLabel: "  UNCATEGORIZED  · 5b02 ", want: true},
+		{id: "tx_bad_suffix_words", date: "2026-02-17", catID: "category_bad_words", catLabel: "Uncategorized · Notes", want: false},
+		{id: "tx_bad_suffix_odd", date: "2026-02-18", catID: "category_bad_odd", catLabel: "Uncategorized · 5b0", want: false},
+		{id: "tx_similar", date: "2026-02-19", catID: "category_notes", catLabel: "Uncategorized Notes", want: false},
+		{id: "tx_normal", date: "2026-02-20", catID: "category_food", catLabel: "Food", want: false},
+	}
+	txs := make([]domain.Transaction, 0, len(cases))
+	var wantIDs []string
+	for _, tc := range cases {
+		tx := toolTransaction(t, tc.id, tc.date, "Merchant", tc.catLabel, "", -1000, "USD", 2)
+		tx.Category.ID = tc.catID
+		txs = append(txs, tx)
+		if tc.want {
+			wantIDs = append(wantIDs, tc.id)
+		}
+	}
+	service, err := app.NewService(txs)
+	require.NoError(t, err)
+
+	allUncat, err := service.TransactionWindow(t.Context(), app.TransactionWindowRequest{
+		Filter: app.TransactionFilter{UncategorizedOnly: true, IncludeHidden: true},
+		Limit:  20,
+	})
+	require.NoError(t, err)
+	assert.ElementsMatch(t, wantIDs, transactionIDsFromWindow(allUncat))
+
+	febStart, err := domain.ParseDate("2026-02-01")
+	require.NoError(t, err)
+	febEnd, err := domain.ParseDate("2026-02-15")
+	require.NoError(t, err)
+	febOnly, err := service.TransactionWindow(t.Context(), app.TransactionWindowRequest{
+		Filter: app.TransactionFilter{
+			UncategorizedOnly: true,
+			StartDate:         &febStart,
+			EndDate:           &febEnd,
+			IncludeHidden:     true,
+		},
+		Limit: 20,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"tx_provider_hex"}, transactionIDsFromWindow(febOnly))
+
+	for _, conflict := range []app.TransactionFilter{
+		{UncategorizedOnly: true, CategoryID: domain.UncategorizedCategoryID},
+		{UncategorizedOnly: true, CategoryLabel: "Food"},
+	} {
+		_, err = service.TransactionWindow(t.Context(), app.TransactionWindowRequest{
+			Filter: conflict,
+			Limit:  20,
+		})
+		require.Error(t, err)
+		var appErr *app.AppError
+		require.ErrorAs(t, err, &appErr)
+		assert.Equal(t, app.AppInvalidOperation, appErr.Code)
+	}
+}
+
 func toolTransaction(
 	t *testing.T,
 	id, date, merchant, category, notes string,
