@@ -583,7 +583,8 @@ func matchesToolTransaction(
 	}
 	if query != "" && !strings.Contains(strings.ToLower(transaction.Merchant.Name), query) &&
 		!strings.Contains(strings.ToLower(transaction.Category.Name), query) &&
-		!strings.Contains(strings.ToLower(transaction.Notes), query) {
+		!strings.Contains(strings.ToLower(transaction.Notes), query) &&
+		!strings.Contains(strings.ToLower(transaction.Metadata[domain.MetadataOriginalStatement]), query) {
 		return false
 	}
 	if merchant != "" && !strings.Contains(strings.ToLower(transaction.Merchant.Name), merchant) {

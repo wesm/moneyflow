@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -44,6 +45,31 @@ func TestSnapshotFetchesBothPartitionsAndExcludesPendingAfterIntegrity(t *testin
 		Partition: "hidden", Fetched: 1, Total: 1, Attempt: 1, Pass: 2, Passes: 2,
 	}, "the confirming read reports itself as the second of two")
 	assert.Equal(t, 2, server.CompleteScans())
+}
+
+func TestSnapshotNormalizesPlaidNameToOriginalStatement(t *testing.T) {
+	t.Parallel()
+
+	rawStatement := "  SQ *CORNER\nROASTERS\t1234  "
+	blankStatement := " \t\n  "
+	withStatement := snapshotTransaction("transaction-a", false, false)
+	withStatement.PlaidName = &rawStatement
+	withoutStatement := snapshotTransaction("transaction-b", false, false)
+	withoutStatement.PlaidName = &blankStatement
+	nilStatement := snapshotTransaction("transaction-c", false, false)
+	nilStatement.PlaidName = nil
+
+	server := newSnapshotServer(t, snapshotScenario{
+		Visible: []Transaction{withStatement, withoutStatement, nilStatement},
+		Hidden:  []Transaction{},
+	})
+	client := newSnapshotClient(t, server)
+	snapshot, err := client.fetchSnapshot(t.Context(), nil)
+	require.NoError(t, err)
+	require.Len(t, snapshot.Transactions, 3)
+	assert.Equal(t, "SQ *CORNER ROASTERS 1234", snapshot.Transactions[0].OriginalStatement)
+	assert.Empty(t, snapshot.Transactions[1].OriginalStatement)
+	assert.Empty(t, snapshot.Transactions[2].OriginalStatement)
 }
 
 func TestSnapshotRequestsTheFetchWindowOnEveryTransactionPage(t *testing.T) {
@@ -545,7 +571,7 @@ func (server *scriptedSnapshotServer) serveHTTP(writer http.ResponseWriter, requ
 			"categories": server.scenario.Categories,
 		}})
 	case "GetTransactionsList":
-		server.writeTransactionPage(writer, envelope.Variables)
+		server.writeTransactionPage(writer, envelope.Query, envelope.Variables)
 	default:
 		server.t.Fatalf("unexpected operation %q", envelope.OperationName)
 	}
@@ -553,6 +579,7 @@ func (server *scriptedSnapshotServer) serveHTTP(writer http.ResponseWriter, requ
 
 func (server *scriptedSnapshotServer) writeTransactionPage(
 	writer http.ResponseWriter,
+	query string,
 	variables map[string]any,
 ) {
 	server.t.Helper()
@@ -581,6 +608,11 @@ func (server *scriptedSnapshotServer) writeTransactionPage(
 		allRows = cloneTransactions(server.scenario.Hidden)
 	}
 	rows := pageTransactions(allRows, offset, limit)
+	if !strings.Contains(query, "plaidName") {
+		for index := range rows {
+			rows[index].PlaidName = nil
+		}
+	}
 	total := len(allRows)
 	if server.scenario.BeforePage != nil {
 		total, rows = server.scenario.BeforePage(attempt, hidden, offset, limit, total, rows)

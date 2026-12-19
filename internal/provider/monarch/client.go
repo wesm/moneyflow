@@ -170,6 +170,7 @@ type Transaction struct {
 	Pending         bool            `json:"pending"`
 	Date            string          `json:"date"`
 	HideFromReports bool            `json:"hideFromReports"`
+	PlaidName       *string         `json:"plaidName,omitempty"`
 	Notes           string          `json:"notes"`
 	Category        struct {
 		ID string `json:"id"`
