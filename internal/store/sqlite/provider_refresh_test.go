@@ -1068,4 +1068,31 @@ func TestProviderRefreshPersistsOriginalStatementInMetadata(t *testing.T) {
 		"SQ *CORNER ROASTERS #042",
 		loaded.Committed.Transactions[0].Metadata[domain.MetadataOriginalStatement],
 	)
+
+	// Reject planner output that drops or mutates original_statement.
+	later := now.Add(time.Minute)
+	candidate.ObservedAt = later
+	candidate.Transactions[0].OriginalStatement = "SQ *CORNER ROASTERS #043"
+	acquireProviderRefreshLease(t, profile, "owner-2", later)
+	_, err = profile.ApplyProviderRefresh(ctx, store.AtomicRefreshRequest{
+		ExpectedGeneration: 1, LeaseOwnerID: "owner-2", Binding: &binding,
+		Candidate: candidate, ProposedIDs: providerRefreshProposals(candidate), ObservedAt: later,
+	}, func(inputs store.RefreshInputs) (store.RefreshPlan, error) {
+		plan, planErr := app.BuildProviderRefreshPlanReference(inputs)
+		if planErr != nil {
+			return store.RefreshPlan{}, planErr
+		}
+		plan.Committed.Transactions[0].Metadata = nil
+		plan.Effective = plan.Committed.Clone()
+		return plan, nil
+	})
+	require.Error(t, err)
+
+	afterRejected, err := profile.Load(ctx)
+	require.NoError(t, err)
+	assert.Equal(
+		t,
+		"SQ *CORNER ROASTERS #042",
+		afterRejected.Committed.Transactions[0].Metadata[domain.MetadataOriginalStatement],
+	)
 }

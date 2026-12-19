@@ -457,15 +457,11 @@ func (client *Client) normalizeTransaction(
 	if err != nil {
 		return domain.ImportTransaction{}, err
 	}
-	var originalStatement string
-	if transaction.PlaidName != nil {
-		originalStatement = strings.TrimSpace(*transaction.PlaidName)
-	}
 	return domain.ImportTransaction{
 		ExternalID: transaction.ID, AccountExternalID: transaction.Account.ID,
 		MerchantExternalID: transaction.Merchant.ID, CategoryExternalID: transaction.Category.ID,
 		Date: date, Amount: amount, Notes: transaction.Notes,
-		OriginalStatement: originalStatement,
+		OriginalStatement: normalizeOriginalStatement(transaction.PlaidName),
 		Hidden:            transaction.HideFromReports, Pending: transaction.Pending,
 	}, nil
 }
@@ -500,6 +496,21 @@ func sortSnapshot(snapshot *domain.ImportSnapshot) {
 
 func validProviderText(value string) bool {
 	return value != "" && strings.TrimSpace(value) == value
+}
+
+func normalizeOriginalStatement(value *string) string {
+	if value == nil {
+		return ""
+	}
+	var normalized strings.Builder
+	normalized.Grow(len(*value))
+	for _, character := range *value {
+		if unicode.IsControl(character) {
+			character = ' '
+		}
+		normalized.WriteRune(character)
+	}
+	return strings.TrimSpace(normalized.String())
 }
 
 func normalizeProviderLabel(value string) (string, error) {

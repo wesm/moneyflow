@@ -89,12 +89,8 @@ func PlanAdditiveProviderIdentities(input IdentityPlanningInput) (IdentityPlan, 
 			}
 			merchantID = *merchant.MergeDestination
 		}
-		var metadata map[string]string
-		if row.OriginalStatement != "" {
-			metadata = map[string]string{domain.MetadataOriginalStatement: row.OriginalStatement}
-		}
 		planner.transactions[id] = domain.TransactionRecord{ID: id, Provider: input.Provider, ProviderID: row.ExternalID,
-			AccountID: accountID, MerchantID: merchantID, CategoryID: domain.UncategorizedCategoryID, Date: row.Date, Amount: row.Amount, Metadata: metadata}
+			AccountID: accountID, MerchantID: merchantID, CategoryID: domain.UncategorizedCategoryID, Date: row.Date, Amount: row.Amount}
 	}
 	plan := planner.finish()
 	plan.Lineage = slices.Clone(input.Lineage)

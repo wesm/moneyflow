@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -49,8 +50,8 @@ func TestSnapshotFetchesBothPartitionsAndExcludesPendingAfterIntegrity(t *testin
 func TestSnapshotNormalizesPlaidNameToOriginalStatement(t *testing.T) {
 	t.Parallel()
 
-	rawStatement := "  SQ *CORNER ROASTERS 1234  "
-	blankStatement := "   "
+	rawStatement := "  SQ *CORNER\nROASTERS\t1234  "
+	blankStatement := " \t\n  "
 	withStatement := snapshotTransaction("transaction-a", false, false)
 	withStatement.PlaidName = &rawStatement
 	withoutStatement := snapshotTransaction("transaction-b", false, false)
@@ -570,7 +571,7 @@ func (server *scriptedSnapshotServer) serveHTTP(writer http.ResponseWriter, requ
 			"categories": server.scenario.Categories,
 		}})
 	case "GetTransactionsList":
-		server.writeTransactionPage(writer, envelope.Variables)
+		server.writeTransactionPage(writer, envelope.Query, envelope.Variables)
 	default:
 		server.t.Fatalf("unexpected operation %q", envelope.OperationName)
 	}
@@ -578,6 +579,7 @@ func (server *scriptedSnapshotServer) serveHTTP(writer http.ResponseWriter, requ
 
 func (server *scriptedSnapshotServer) writeTransactionPage(
 	writer http.ResponseWriter,
+	query string,
 	variables map[string]any,
 ) {
 	server.t.Helper()
@@ -606,6 +608,11 @@ func (server *scriptedSnapshotServer) writeTransactionPage(
 		allRows = cloneTransactions(server.scenario.Hidden)
 	}
 	rows := pageTransactions(allRows, offset, limit)
+	if !strings.Contains(query, "plaidName") {
+		for index := range rows {
+			rows[index].PlaidName = nil
+		}
+	}
 	total := len(allRows)
 	if server.scenario.BeforePage != nil {
 		total, rows = server.scenario.BeforePage(attempt, hidden, offset, limit, total, rows)
