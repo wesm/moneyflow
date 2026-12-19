@@ -311,6 +311,9 @@ func TestToolTransactionWindowUncategorizedMatchesSystemAndProviderCategories(t 
 			Limit:  20,
 		})
 		require.Error(t, err)
+		var appErr *app.AppError
+		require.ErrorAs(t, err, &appErr)
+		assert.Equal(t, app.AppInvalidOperation, appErr.Code)
 	}
 }
 
