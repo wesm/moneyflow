@@ -79,8 +79,8 @@ the server opened; any other value fails with `profile_not_found`.
 | `get_account_info` | Return credential-blind local profile information. |
 | `get_uncategorized_transactions` | Return effective uncategorized transactions (including provider uncategorized categories and hidden rows), optionally filtered by inclusive `start_date`, `end_date`, and `merchant`. |
 | `find_duplicates` | Group likely duplicate committed transactions; see [duplicates](#find-duplicates). |
-| `get_amazon_order_details` | Return bounded Amazon enrichment for one transaction. |
-| `get_transaction_details` | Return committed details for one transaction. |
+| `get_amazon_order_details` | Return effective details and bounded Amazon enrichment for one transaction. |
+| `get_transaction_details` | Return effective details for one transaction. |
 | `review_changes` | Return bounded active and redo journal summaries. |
 | `get_commit_status` | Return the durable provider-write status without provider I/O. |
 | `refresh_data` | Start one explicit provider refresh when available; see [refresh](#refresh-provider-data). |
@@ -91,9 +91,9 @@ the server opened; any other value fails with `profile_not_found`.
 the local profile: a refresh imports provider data, and a confirmed deletion removes the local
 transactions that the provider no longer lists.
 
-Effective results apply your pending edits. Committed results ignore them until you commit:
-`get_transaction_details` and `get_amazon_order_details` show a transaction as last committed,
-even while an edit to it is pending.
+Effective results apply your pending edits, including `get_transaction_details` and
+`get_amazon_order_details`. Committed results ignore pending edits until you commit:
+`find_duplicates`, `get_insights`, and server-side exports read committed state.
 
 The resources return the same JSON documents as the matching reads:
 

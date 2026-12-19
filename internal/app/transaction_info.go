@@ -14,9 +14,11 @@ const (
 )
 
 // TransactionInfoRequest identifies one stable transaction and bounded match windows.
+// When Effective is true, the transaction reflects staged pending edits instead of committed browse state.
 type TransactionInfoRequest struct {
 	ExpectedRevision uint64
 	TransactionID    string
+	Effective        bool
 	MatchOffset      int
 	MatchLimit       int
 	ItemOffset       int
@@ -64,7 +66,8 @@ type TransactionInfo struct {
 	Matches         []TransactionInfoMatch
 }
 
-// TransactionInfo returns committed source facts or cross-profile Amazon matches.
+// TransactionInfo returns transaction details, Amazon source facts, or cross-profile Amazon matches.
+// By default it reads committed browse rows; set Effective to apply staged pending edits.
 func (service *Service) TransactionInfo(
 	ctx context.Context,
 	request TransactionInfoRequest,
@@ -88,7 +91,7 @@ func (service *Service) TransactionInfo(
 	if err != nil {
 		return TransactionInfo{}, newAppError(AppInvalidOperation, revision, err)
 	}
-	transaction, matcher, profileKind, rawLabel, err := service.transactionInfoTarget(request.TransactionID)
+	transaction, matcher, profileKind, rawLabel, err := service.transactionInfoTarget(request.TransactionID, request.Effective)
 	if err != nil {
 		return TransactionInfo{}, newAppError(AppInvalidTarget, revision, err)
 	}
@@ -155,12 +158,17 @@ func (service *Service) TransactionInfo(
 
 func (service *Service) transactionInfoTarget(
 	transactionID string,
+	effective bool,
 ) (domain.Transaction, *AmazonMatchingService, string, string, error) {
 	service.mu.RLock()
 	defer service.mu.RUnlock()
+	candidates := service.browseTransactionsLocked()
+	if effective {
+		candidates = service.transactions
+	}
 	var transaction domain.Transaction
 	found := false
-	for _, candidate := range service.browseTransactionsLocked() {
+	for _, candidate := range candidates {
 		if candidate.ID == transactionID {
 			transaction, found = candidate.Clone(), true
 			break

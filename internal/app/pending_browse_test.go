@@ -51,6 +51,25 @@ func TestPendingEditsLeaveBrowseRowsAndInfoCommitted(t *testing.T) {
 					assert.Equal(t, row.Transaction, info.Transaction)
 				}
 			}
+			effectiveInfo, effectiveErr := service.TransactionInfo(t.Context(), app.TransactionInfoRequest{
+				TransactionID: "transaction_a", Effective: true,
+			})
+			switch test.name {
+			case "delete":
+				require.Error(t, effectiveErr)
+				var appErr *app.AppError
+				require.ErrorAs(t, effectiveErr, &appErr)
+				assert.Equal(t, app.AppInvalidTarget, appErr.Code)
+			case "hide":
+				require.NoError(t, effectiveErr)
+				assert.True(t, effectiveInfo.Transaction.Hidden)
+			case "merchant":
+				require.NoError(t, effectiveErr)
+				assert.Equal(t, "Renamed Merchant", effectiveInfo.Transaction.Merchant.Name)
+			case "category":
+				require.NoError(t, effectiveErr)
+				assert.Equal(t, "category_b", effectiveInfo.Transaction.Category.ID)
+			}
 			_, err = service.Commit(t.Context(), app.CommitRequest{ExpectedRevision: mutated.Revision, ReviewedRevision: mutated.Revision})
 			require.NoError(t, err)
 			committed, err := service.Query(session)
