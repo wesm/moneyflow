@@ -1,14 +1,14 @@
 [tools]
-air = "1.67.4"
+air = "1.67.6"
 bun = "1.4.5"
-node = "26.14.0"
-golangci-lint = "2.15.0"
-prek = "0.5.12"
-powershell = "7.7.0"
-uv = "0.13.10"
+node = "26.15.0"
+golangci-lint = "2.16.0"
+prek = "0.6.1"
+powershell = "7.7.1"
+uv = "0.13.15"
 "github:charmbracelet/freeze" = { version = "0.2.2", os = ["linux", "macos"] }
 # Keep dedicated tools ahead of any binaries installed into Go's bin directory.
-go = "1.27.4"
+go = "1.27.5"
 
 [env]
 # Use mise's Go binary, even if the calling shell pins another toolchain.
