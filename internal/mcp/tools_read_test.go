@@ -318,6 +318,76 @@ func TestGetUncategorizedTransactionsSupportsDateRangeAndProviderUncategorized(t
 	}
 }
 
+func TestTransactionDetailsReflectsPendingEdits(t *testing.T) {
+	service, closeProfile := writeTestService(t, 2)
+	defer closeProfile()
+	client, stop := connectWriteTestServer(t, service, true)
+	defer stop()
+
+	accountRes, err := client.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: "get_account_info"})
+	require.NoError(t, err)
+	require.False(t, accountRes.IsError)
+	revision := accountRes.StructuredContent.(map[string]any)["revision"].(string)
+
+	// Stage category, merchant (to Amazon to verify effective qualification too), and hidden edits on transaction_000.
+	stagedCat := callWriteTool(t, client, "update_transaction_category", map[string]any{
+		"expected_revision": revision, "transaction_id": "transaction_000", "category_id": "category_b",
+	})
+	require.False(t, stagedCat.IsError, "%v", stagedCat.StructuredContent)
+	revision = stagedCat.StructuredContent.(map[string]any)["revision"].(string)
+
+	stagedMerch := callWriteTool(t, client, "reassign_transactions_merchant", map[string]any{
+		"expected_revision": revision, "transaction_ids": []string{"transaction_000"}, "new_merchant_label": "Amazon",
+	})
+	require.False(t, stagedMerch.IsError, "%v", stagedMerch.StructuredContent)
+	revision = stagedMerch.StructuredContent.(map[string]any)["revision"].(string)
+
+	stagedHide := callWriteTool(t, client, "toggle_transactions_hidden", map[string]any{
+		"expected_revision": revision, "transaction_ids": []string{"transaction_000"},
+	})
+	require.False(t, stagedHide.IsError, "%v", stagedHide.StructuredContent)
+	revision = stagedHide.StructuredContent.(map[string]any)["revision"].(string)
+
+	for _, toolName := range []string{"get_transaction_details", "get_amazon_order_details"} {
+		details, callErr := client.CallTool(t.Context(), &mcpsdk.CallToolParams{
+			Name: toolName, Arguments: map[string]any{"transaction_id": "transaction_000"},
+		})
+		require.NoError(t, callErr)
+		require.False(t, details.IsError, "%s: %v", toolName, details.StructuredContent)
+		doc := details.StructuredContent.(map[string]any)
+		tx := doc["transaction"].(map[string]any)
+		assert.Equal(t, "category_b", tx["category"].(map[string]any)["id"], toolName)
+		assert.Equal(t, "Category B", tx["category"].(map[string]any)["label"], toolName)
+		assert.Equal(t, "Amazon", tx["merchant"].(map[string]any)["label"], toolName)
+		assert.Equal(t, true, tx["hidden"], toolName)
+		assert.Equal(t, true, doc["amazon_qualified"], toolName)
+	}
+
+	// Stage a deletion on transaction_001; effective lookup must report invalid_target until undone.
+	stagedDel := callWriteTool(t, client, "delete_transactions", map[string]any{
+		"expected_revision": revision, "transaction_ids": []string{"transaction_001"},
+	})
+	require.False(t, stagedDel.IsError, "%v", stagedDel.StructuredContent)
+	revision = stagedDel.StructuredContent.(map[string]any)["revision"].(string)
+
+	deletedDetails, err := client.CallTool(t.Context(), &mcpsdk.CallToolParams{
+		Name: "get_transaction_details", Arguments: map[string]any{"transaction_id": "transaction_001"},
+	})
+	require.NoError(t, err)
+	assert.True(t, deletedDetails.IsError)
+	assert.Equal(t, "invalid_target", deletedDetails.StructuredContent.(map[string]any)["code"])
+
+	undone := callWriteTool(t, client, "undo_changes", map[string]any{"expected_revision": revision})
+	require.False(t, undone.IsError, "%v", undone.StructuredContent)
+
+	restoredDetails, err := client.CallTool(t.Context(), &mcpsdk.CallToolParams{
+		Name: "get_transaction_details", Arguments: map[string]any{"transaction_id": "transaction_001"},
+	})
+	require.NoError(t, err)
+	require.False(t, restoredDetails.IsError, "%v", restoredDetails.StructuredContent)
+	assert.Equal(t, "transaction_001", restoredDetails.StructuredContent.(map[string]any)["transaction"].(map[string]any)["id"])
+}
+
 func TestReviewDocumentsUseStableSnakeCaseWireTypes(t *testing.T) {
 	date, err := domain.ParseDate("2026-08-29")
 	require.NoError(t, err)

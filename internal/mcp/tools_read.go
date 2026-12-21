@@ -47,11 +47,11 @@ func registerReadTools(server *Server) {
 		func(ctx context.Context, dependencies Dependencies, input FindDuplicatesInput) (any, error) {
 			return duplicatesDocument(ctx, dependencies.Service, input)
 		})
-	registerTool(server, "get_amazon_order_details", "Return bounded Amazon enrichment for one transaction.", true,
+	registerTool(server, "get_amazon_order_details", "Return effective details and bounded Amazon enrichment for one transaction.", true,
 		func(ctx context.Context, dependencies Dependencies, input TransactionDetailsInput) (any, error) {
 			return transactionInfoDocument(ctx, dependencies.Service, input)
 		})
-	registerTool(server, "get_transaction_details", "Return committed details for one transaction.", true,
+	registerTool(server, "get_transaction_details", "Return effective details for one transaction.", true,
 		func(ctx context.Context, dependencies Dependencies, input TransactionDetailsInput) (any, error) {
 			return transactionInfoDocument(ctx, dependencies.Service, input)
 		})
@@ -473,7 +473,11 @@ func transactionInfoDocument(ctx context.Context, service *app.Service, input Tr
 	if matchLimit <= 0 || matchLimit > 20 || itemLimit <= 0 || itemLimit > 100 {
 		return TransactionInfoDocument{}, newAppInputError(service.Revision(), errors.New("transaction information window is invalid"))
 	}
-	info, err := service.TransactionInfo(ctx, app.TransactionInfoRequest{TransactionID: input.TransactionID, MatchOffset: input.MatchOffset, MatchLimit: matchLimit, ItemOffset: input.ItemOffset, ItemLimit: itemLimit})
+	info, err := service.TransactionInfo(ctx, app.TransactionInfoRequest{
+		TransactionID: input.TransactionID, Effective: true,
+		MatchOffset: input.MatchOffset, MatchLimit: matchLimit,
+		ItemOffset: input.ItemOffset, ItemLimit: itemLimit,
+	})
 	if err != nil {
 		return TransactionInfoDocument{}, err
 	}
