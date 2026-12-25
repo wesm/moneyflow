@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/wesm/moneyflow/internal/domain"
 	"github.com/wesm/moneyflow/internal/provider"
@@ -98,6 +99,9 @@ type AppError struct {
 	CurrentRevision       uint64
 	Selection             SelectionValue
 	ConflictingMerchantID domain.EntityID
+	// AmbiguousMerchantName is the provider merchant name that blocks a write because more than
+	// one active provider merchant has it. It is empty for every other failure.
+	AmbiguousMerchantName string
 	cause                 error
 }
 
@@ -128,6 +132,11 @@ func newAppError(code AppErrorCode, current uint64, cause error) *AppError {
 			detail += " " + provider.DataInvalidDetail(reason)
 		}
 	}
+	var ambiguous ambiguousMerchantNameError
+	if errors.As(cause, &ambiguous) {
+		detail = fmt.Sprintf("Monarch has more than one merchant named “%s”, so an edit cannot "+
+			"choose between them. Combine or rename them in Monarch, then refresh.", ambiguous.name)
+	}
 	var conflictingMerchantID domain.EntityID
 	if code == AppInvalidOperation {
 		if reason, ok := store.InvalidOperationReasonOf(cause); ok {
@@ -145,7 +154,7 @@ func newAppError(code AppErrorCode, current uint64, cause error) *AppError {
 	}
 	return &AppError{
 		Code: code, Detail: detail, CurrentRevision: current,
-		ConflictingMerchantID: conflictingMerchantID, cause: cause,
+		ConflictingMerchantID: conflictingMerchantID, AmbiguousMerchantName: ambiguous.name, cause: cause,
 	}
 }
 

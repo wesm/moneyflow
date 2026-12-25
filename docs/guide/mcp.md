@@ -164,6 +164,10 @@ resending the edit automatically.
 | `manage_category` | Create, rename, move, merge, or delete a category on a local, Amazon, or SimpleFIN profile. |
 | `manage_category_group` | Create, rename, merge, or delete a category group on a local, Amazon, or SimpleFIN profile. |
 
+On a Monarch profile, both merchant tools refuse a destination
+[whose name another merchant shares](editing.md#open-the-editor). They return
+`provider_write_unsupported`, and `detail` names the merchant. Combine the two in Monarch first.
+
 All take `expected_revision` and optional `dry_run`. Transaction-ID arrays hold 1–100 unique
 IDs. An invalid or unsupported target rejects the whole operation; nothing is partially staged.
 A whole-merchant rename can affect more than 100 transactions: `affected_count` reports the

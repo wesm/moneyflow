@@ -1533,6 +1533,8 @@ components:
     Problem:
       additionalProperties: false
       properties:
+        ambiguous_merchant_name:
+          type: string
         code:
           type: string
         current_revision:

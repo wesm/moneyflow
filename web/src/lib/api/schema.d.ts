@@ -1292,6 +1292,7 @@ export interface components {
       year: number
     }
     Problem: {
+      ambiguous_merchant_name?: string
       code: string
       current_revision?: string
       detail: string
