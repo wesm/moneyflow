@@ -183,6 +183,11 @@ Merchant name-addressing is distinct from local display allocation. Never send a
 suffix as a new provider merchant name. Taxonomy management stays in Monarch. Writes cover
 merchant, mapped category, hide, and transaction deletion through the durable commit path.
 
+A write names the merchant, so it cannot choose between two active merchants whose names differ
+only in capitalization. Staging and commit both refuse an edit that moves transactions into such
+a merchant, and the refusal names it. Commit can still refuse an edit that staged earlier, when a
+later refresh brings in the second merchant.
+
 ## YNAB
 
 [YNAB][source-5] is a small in-repository Go HTTP client, not a generated SDK. The full

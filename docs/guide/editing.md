@@ -89,6 +89,11 @@ A merchant edit has two scopes:
 If the new name belongs to another merchant, the editor says the rename **Merges into** that
 merchant. Changing only the capitalization of a merchant's own name is not a merge.
 
+Monarch can hold two merchants whose names differ only in capitalization. Moneyflow shows one of
+them with a short suffix, such as `Example Merchant · a1b2`. It cannot merge the two or move other
+transactions into either one, because Monarch accepts a merchant change only by name. Combine them
+in Monarch, then refresh.
+
 ### Editor keys
 
 | Key | Action |

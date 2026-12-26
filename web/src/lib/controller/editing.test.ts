@@ -575,6 +575,42 @@ describe('browser editing controller', () => {
     expect(controller.state.announcement).toBe(announcement)
   })
 
+  it.each([
+    [
+      'Example Merchant',
+      'Monarch has more than one merchant named “Example Merchant”, so an edit cannot choose ' +
+        'between them. Combine or rename them in Monarch, then refresh.',
+    ],
+    [undefined, 'That change cannot be written to the provider.'],
+  ])('explains a refused provider write for shared name %s', async (name, announcement) => {
+    const problem = {
+      type: 'about:blank',
+      title: 'Unprocessable Entity',
+      status: 422,
+      detail: 'private server detail',
+      code: 'provider_write_unsupported',
+      current_revision: '2',
+      ...(name === undefined ? {} : { ambiguous_merchant_name: name }),
+    }
+    const transport: MutationFetch = {
+      request: vi.fn(async () =>
+        Response.json(problem, {
+          status: 422,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      ),
+    }
+    const controller = createEditingController({
+      transport,
+      host: editingHost(testProjection({ revision: '2' })),
+    })
+
+    await expect(controller.commit(2n)).resolves.toBe(false)
+
+    expect(controller.state.phase).toBe('failed')
+    expect(controller.state.announcement).toBe(announcement)
+  })
+
   it('keeps the reviewed revision distinct in commit requests', async () => {
     const transport = mutationTransport(mutationResponse('10', 'mfsel1.example' as SelectionValue))
     const controller = createEditingController({

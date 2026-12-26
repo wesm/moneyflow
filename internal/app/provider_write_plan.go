@@ -397,18 +397,44 @@ func planProviderMerchantWrite(
 		}
 		return nil
 	}
-	if merchantExternalID == "" {
-		return provider.NewError(provider.CodeWriteUnsupported)
+	name, err := existingProviderMerchantName(merchantExternalID, allocations, identities)
+	plan.merchantName = name
+	return err
+}
+
+// ambiguousMerchantNameError reports a Monarch merchant that a write cannot address. Monarch takes
+// a merchant by name, and another active merchant has the same one.
+type ambiguousMerchantNameError struct{ name string }
+
+func (ambiguousMerchantNameError) Error() string {
+	return "more than one provider merchant has the requested name"
+}
+
+func (ambiguousMerchantNameError) Unwrap() error {
+	return provider.NewError(provider.CodeWriteUnsupported)
+}
+
+// existingProviderMerchantName returns the name a write uses for an existing provider merchant.
+// Staging and planning share it, so only a later provider change can make a staged edit unwritable.
+func existingProviderMerchantName(
+	externalID string,
+	allocations map[string]store.LabelAllocation,
+	identities providerWriteIdentities,
+) (string, error) {
+	if externalID == "" {
+		return "", provider.NewError(provider.CodeWriteUnsupported)
 	}
-	allocation, exists := allocations[externalIdentityKey(providerNamespace(identities.providerKind, domain.EntityKindMerchant), merchantExternalID)]
-	if !exists || allocation.ProviderLabel == "" {
-		return provider.NewError(provider.CodeWriteUnsupported)
+	allocation := allocations[externalIdentityKey(
+		providerNamespace(identities.providerKind, domain.EntityKindMerchant), externalID,
+	)]
+	if allocation.ProviderLabel == "" {
+		return "", provider.NewError(provider.CodeWriteUnsupported)
 	}
-	if identities.providerKind == "monarch" && providerLabelHasActiveCollision(allocation.ProviderLabel, merchantExternalID, allocations, identities) {
-		return provider.NewError(provider.CodeWriteUnsupported)
+	if identities.providerKind == "monarch" &&
+		providerLabelHasActiveCollision(allocation.ProviderLabel, externalID, allocations, identities) {
+		return "", ambiguousMerchantNameError{name: allocation.ProviderLabel}
 	}
-	plan.merchantName = allocation.ProviderLabel
-	return nil
+	return allocation.ProviderLabel, nil
 }
 
 func validateNewProviderMerchantLabel(

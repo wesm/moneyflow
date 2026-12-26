@@ -506,9 +506,20 @@ function mutationAnnouncement(message: string, disposition: string): string {
   return message
 }
 
-/** The message for a refusal. It names the server's reason only from `reason`, never `detail`. */
-function safeFailureMessage({ code, reason }: Problem): string {
+/** The message for a refusal. It comes from the problem's typed fields, never `detail`. */
+function safeFailureMessage({
+  code,
+  reason,
+  ambiguous_merchant_name: sharedName,
+}: Problem): string {
   if (reason === 'taxonomy_label_collision') return LABEL_TAKEN
+  if (sharedName) {
+    return (
+      `Monarch has more than one merchant named “${sharedName}”, so an edit cannot choose ` +
+      'between them. Combine or rename them in Monarch, then refresh.'
+    )
+  }
+  if (code === 'provider_write_unsupported') return 'That change cannot be written to the provider.'
   if (code === 'store_busy') return 'The profile is busy. Try the action again when ready.'
   if (code === 'store_error') return 'The profile could not save that action.'
   if (code === 'token_expired') return 'The secure browser session expired. Reload and try again.'

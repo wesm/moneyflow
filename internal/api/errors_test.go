@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -109,6 +110,20 @@ func TestProblemReasonEnumListsEveryStoreReason(t *testing.T) {
 	}
 
 	assert.ElementsMatch(t, store.InvalidOperationReasons(), documented)
+}
+
+func TestProblemNamesTheMerchantThatBlocksAProviderWrite(t *testing.T) {
+	t.Parallel()
+
+	problem := problemFromError(t.Context(), &app.AppError{
+		Code: app.AppProviderWriteUnsupported, Detail: "Safe detail.",
+		AmbiguousMerchantName: "Example Merchant",
+	})
+
+	assert.Equal(t, http.StatusUnprocessableEntity, problem.Status)
+	body, err := json.Marshal(problem)
+	require.NoError(t, err)
+	assert.Contains(t, string(body), `"ambiguous_merchant_name":"Example Merchant"`)
 }
 
 func TestProblemReportsAReasonOnlyForAnInvalidOperation(t *testing.T) {

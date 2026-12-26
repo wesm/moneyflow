@@ -725,6 +725,7 @@ func publicProblem(err error) *Problem {
 		problem := newProblem(status, string(code), application.Detail)
 		problem.CurrentRevision = strconv.FormatUint(application.CurrentRevision, 10)
 		problem.Reason = invalidOperationReason(application.Code, err)
+		problem.AmbiguousMerchantName = application.AmbiguousMerchantName
 		if application.Code == app.AppSelectionStale {
 			selection := application.Selection
 			kind := "refreshed"

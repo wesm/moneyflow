@@ -123,8 +123,10 @@ refresh that clears the selection. The browser shows the warnings in a status li
 - An `invalid_operation` problem (the `Problem` a refused operation returns) can carry
   `reason`. The server sets it only from the store's allowlisted reasons, which the schema
   lists as an enum. For example, `taxonomy_label_collision` marks a category or group name
-  another entry already uses. The browser words a refusal from `reason`, never from `detail`
-  text.
+  another entry already uses.
+- A `provider_write_unsupported` problem carries `ambiguous_merchant_name` when more than one
+  Monarch merchant has [the name an edit needs](providers.md#monarch).
+- The browser words a refusal from these fields and `code`, never from `detail` text.
 
 ### Charts
 

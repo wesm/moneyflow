@@ -1,6 +1,8 @@
 package app
 
 import (
+	"slices"
+
 	"github.com/wesm/moneyflow/internal/domain"
 	"github.com/wesm/moneyflow/internal/provider"
 	"github.com/wesm/moneyflow/internal/store"
@@ -53,6 +55,9 @@ func (service *Service) validateProviderMutation(
 			identities.external(domain.EntityKindMerchant, operation.Merge.DestinationID) == "" {
 			return provider.NewError(provider.CodeWriteUnsupported)
 		}
+		return validateExistingMerchantDestination(
+			snapshot, operation, operation.Merge.DestinationID, allocations, identities,
+		)
 	case domain.OperationMerchantReassign:
 		destination := operation.Reassign.DestinationID
 		if operation.Reassign.CreatedMerchant != nil {
@@ -68,6 +73,10 @@ func (service *Service) validateProviderMutation(
 			) != nil || providerLineageLabelCollision(merchant.Label, merchant.ID, state.Lineage) {
 				return provider.NewError(provider.CodeWriteUnsupported)
 			}
+		} else {
+			return validateExistingMerchantDestination(
+				snapshot, operation, destination, allocations, identities,
+			)
 		}
 	case domain.OperationTransactionHide:
 	case domain.OperationTransactionDelete:
@@ -80,6 +89,36 @@ func (service *Service) validateProviderMutation(
 		return provider.NewError(provider.CodeWriteUnsupported)
 	}
 	return nil
+}
+
+// validateExistingMerchantDestination rejects an edit whose destination a write could not address.
+// Two edits need no such address: one that follows a pending rename of the destination, because
+// the write uses the new name, and one that only returns transactions to their committed merchant.
+func validateExistingMerchantDestination(
+	snapshot EffectiveSnapshot,
+	operation domain.Operation,
+	destination domain.EntityID,
+	allocations map[string]store.LabelAllocation,
+	identities providerWriteIdentities,
+) error {
+	renamed := slices.ContainsFunc(snapshot.Journal[:snapshot.Cursor], func(pending domain.Operation) bool {
+		return pending.Type == domain.OperationMerchantLabel && pending.Label.EntityID == destination
+	})
+	if renamed {
+		return nil
+	}
+	targets := entityIDSet(providerOperationTransactionTargets(snapshot.Effective, operation))
+	moves := slices.ContainsFunc(snapshot.Committed.Transactions, func(committed domain.TransactionRecord) bool {
+		_, targeted := targets[committed.ID]
+		return targeted && committed.MerchantID != destination
+	})
+	if !moves {
+		return nil
+	}
+	_, err := existingProviderMerchantName(
+		identities.external(domain.EntityKindMerchant, destination), allocations, identities,
+	)
+	return err
 }
 
 func supportedMonarchStagingOperation(kind domain.OperationType) bool {
