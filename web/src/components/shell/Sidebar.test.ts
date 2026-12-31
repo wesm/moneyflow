@@ -29,6 +29,7 @@ function projection(overrides: Partial<ViewProjection> = {}): ViewProjection {
 
 function props(overrides: Record<string, unknown> = {}) {
   return {
+    shell: document.body,
     projection: projection(),
     pending: { active_operations: 3, inactive_operations: 0, affected_transactions: 27 },
     provider: stubProvider(true),

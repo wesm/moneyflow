@@ -59,6 +59,7 @@
     globalKeys = true,
     onlocation,
   }: Props = $props()
+  let root = $state<HTMLElement | undefined>()
   let grid = $state<HTMLElement | undefined>()
   /** Where the workspace starts below the command bar; failure banners sit there. */
   let workspaceTop = $state(0)
@@ -327,9 +328,10 @@
 
 <!-- Pointer users have the grid's keys; keyboard users never leave focus on the page body. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="app-shell" inert={refreshing} onclick={keepFocus}>
+<div class="app-shell" bind:this={root} inert={refreshing} onclick={keepFocus}>
   {#if chrome && projection}
     <Sidebar
+      shell={root}
       {projection}
       pending={controller.editing.state.pending}
       {write}

@@ -396,6 +396,25 @@ describe('AppShell', () => {
     }
   })
 
+  it("runs its own sidebar entries but leaves a host page's links alone", async () => {
+    const host = document.createElement('nav')
+    host.innerHTML = '<a href="#categories">Host categories</a><a href="#export">Host export</a>'
+    document.body.append(host)
+    onTestFinished(() => host.remove())
+    const controller = stubController()
+    render(AppShell, { controller })
+
+    for (const name of ['Host categories', 'Host export']) {
+      expect(await fireEvent.click(screen.getByRole('link', { name }))).toBe(true)
+    }
+    expect(controller.apply).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    const nav = screen.getByRole('navigation', { name: 'Workspace' })
+    const own = within(nav).getByRole('link', { name: 'Categories' })
+    expect(await fireEvent.click(own)).toBe(false)
+  })
+
   it('frames the workspace with the full sidebar at 1440 px and wider', async () => {
     const controller = stubController()
     render(AppShell, { controller })
