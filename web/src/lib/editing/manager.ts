@@ -1,3 +1,5 @@
+import { isComposingKey } from '@kenn-io/kit-ui'
+
 import type { EditorCatalog } from '../api/client'
 import type { MutationIntent } from '../controller/editing'
 import { matchChoice } from './editor-copy'
@@ -101,7 +103,7 @@ export function managerShortcut(
   event: KeyboardEvent,
   kind: ManagerKind,
 ): ManagerAction | undefined {
-  if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return undefined
+  if (event.ctrlKey || event.metaKey || event.altKey || isComposingKey(event)) return undefined
   if (textEntry(event.target)) return undefined
   const action = SHORTCUTS[event.key]
   return action === 'move' && kind === 'group' ? undefined : action
@@ -279,8 +281,7 @@ export function stepEnter(
   panel: Element | undefined,
   staging: boolean,
 ): 'confirm' | 'swallow' | 'pass' {
-  // Safari reports an input method's Enter as keyCode 229 without isComposing.
-  if (event.isComposing || event.keyCode === 229) return 'pass'
+  if (isComposingKey(event)) return 'pass'
   if (event.key !== 'Enter' || event.defaultPrevented || !panel) return 'pass'
   const target = event.target
   if (!(target instanceof Element) || !panel.contains(target)) return 'pass'

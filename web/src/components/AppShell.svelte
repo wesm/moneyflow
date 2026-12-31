@@ -59,6 +59,7 @@
     globalKeys = true,
     onlocation,
   }: Props = $props()
+  let root = $state<HTMLElement | undefined>()
   let grid = $state<HTMLElement | undefined>()
   /** Where the workspace starts below the command bar; failure banners sit there. */
   let workspaceTop = $state(0)
@@ -211,6 +212,11 @@
     return () => {
       if (untrack(() => overlays.current) === 'navigation') overlays.close('keep')
       if (document.activeElement === document.body) focusGrid()
+      // A window that grows past the drawer takes the menu button with it. kit then focuses the
+      // nearest control, in the sidebar; the grid is where the user was.
+      void tick().then(() => {
+        if (!overlays.current && !document.querySelector('.kit-app-sidebar__bar')) focusGrid()
+      })
     }
   })
   $effect(() => {
@@ -322,9 +328,10 @@
 
 <!-- Pointer users have the grid's keys; keyboard users never leave focus on the page body. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="app-shell" inert={refreshing} onclick={keepFocus}>
+<div class="app-shell" bind:this={root} inert={refreshing} onclick={keepFocus}>
   {#if chrome && projection}
     <Sidebar
+      shell={root}
       {projection}
       pending={controller.editing.state.pending}
       {write}

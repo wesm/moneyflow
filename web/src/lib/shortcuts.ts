@@ -230,10 +230,14 @@ export function createMoneyflowShortcuts(
       const action = bindingAction(binding, byID.get(binding.id), handlers, index)
       if (!action) continue
       cleanup.push(
-        manager.register(combo, () => {
-          status.clear()
-          action()
-        }),
+        manager.register(
+          combo,
+          () => {
+            status.clear()
+            action()
+          },
+          { repeat: true },
+        ),
       )
     }
   }

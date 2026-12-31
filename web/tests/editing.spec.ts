@@ -792,7 +792,7 @@ test('x confirms inline below the row, Enter stages once, and review keeps commi
     const confirmation = page.getByRole('alertdialog', { name: 'Confirm deletion' })
     await expect(confirmation).toHaveAccessibleDescription('Delete 1 transaction?')
     await expect(confirmation).not.toContainText(merchant)
-    const hints = confirmation.locator('kbd')
+    const hints = confirmation.locator('kbd[aria-label]')
     expect(await hints.evaluateAll((keys) => keys.map((key) => key.ariaLabel))).toEqual([
       'Enter',
       'Esc',
@@ -890,7 +890,7 @@ test('a banner locks editing while a provider write runs and opens write status'
 /** The keys the status line hints at, in order. */
 async function hintKeys(page: Page): Promise<string[]> {
   return await page
-    .locator('.mf-status-line__hint kbd')
+    .locator('.mf-status-line__hint kbd[aria-label]')
     .evaluateAll((keys) => keys.map((key) => key.getAttribute('aria-label') ?? ''))
 }
 

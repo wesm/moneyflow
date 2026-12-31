@@ -47,7 +47,7 @@ describe('HelpDialog', () => {
     expect(within(row('All transactions')).getByLabelText('d')).not.toBeNull()
     expect(within(row('Duplicates')).getByLabelText('Shift D')).not.toBeNull()
     expect(within(row('Select all')).getByLabelText('Ctrl A')).not.toBeNull()
-    expect(within(row('Previous row')).getByLabelText('↑')).not.toBeNull()
+    expect(within(row('Previous row')).getByLabelText('Arrow up')).not.toBeNull()
     expect(within(row('Previous row')).getByLabelText('k')).not.toBeNull()
     expect(screen.queryByRole('heading', { name: 'Sort' })).toBeNull()
   })

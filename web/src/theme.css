@@ -55,6 +55,8 @@
   --bg-surface: #181b1f; /* kit-ui-check-ignore: theme palette */
   --bg-surface-hover: #20242a; /* kit-ui-check-ignore: theme palette */
   --bg-inset: #0c0e10; /* kit-ui-check-ignore: theme palette */
+  /* kit's lighter dark fill leaves muted control labels below AA contrast. */
+  --bg-raised: var(--bg-inset);
   --border-default: #2b3036; /* kit-ui-check-ignore: theme palette */
   --border-muted: #22262b; /* kit-ui-check-ignore: theme palette */
   --text-primary: #e6e8eb; /* kit-ui-check-ignore: theme palette */

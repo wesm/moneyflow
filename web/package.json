@@ -21,7 +21,7 @@
     "dev": "vite"
   },
   "dependencies": {
-    "@kenn-io/kit-ui": "github:kenn-io/kit-ui#dc7a4184843343cb1fa639ea6e77b68d13e755af",
+    "@kenn-io/kit-ui": "github:kenn-io/kit-ui#0b1bd90549994a4d0f86940414529bc2ab19fb84",
     "@lucide/svelte": "1.84.0",
     "openapi-fetch": "0.17.0",
     "svelte": "5.59.2"

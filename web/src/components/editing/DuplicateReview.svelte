@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Modal } from '@kenn-io/kit-ui'
+  import { Button, escapeLayer, Modal } from '@kenn-io/kit-ui'
   import { onMount } from 'svelte'
 
   import type { DuplicateController } from '../../lib/controller/duplicates'
@@ -41,15 +41,11 @@
     ) {
       return
     }
-    if (
-      event.key !== 'Escape' &&
-      (event.key === 'Enter' || event.key === ' ') &&
-      event.target instanceof HTMLButtonElement
-    ) {
+    if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLButtonElement) {
       return
     }
     if (information) {
-      if (event.key === 'Escape' || event.key === 'Enter' || event.key === 'i') {
+      if (event.key === 'Enter' || event.key === 'i') {
         event.preventDefault()
         information = false
       }
@@ -66,7 +62,6 @@
     else if (event.key === 'i' || event.key === 'Enter') information = true
     else if (event.key === 'h') void controller.hideFocused()
     else if (event.key === 'x') controller.requestDelete()
-    else if (event.key === 'Escape') close()
     else handled = false
     if (handled) event.preventDefault()
   }
@@ -95,7 +90,10 @@
       {duplicateState.projection?.total_transactions ?? 0} transactions
     </p>
     {#if information && focused}
-      <section aria-label="Transaction information">
+      <section
+        aria-label="Transaction information"
+        {@attach (section) => escapeLayer(() => (information = false), section)}
+      >
         <h2>Transaction information</h2>
         <dl>
           <dt>Date</dt>

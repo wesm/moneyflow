@@ -4,7 +4,6 @@
     Calendar,
     floatingPopoverStyle,
     KbdBadge,
-    monthGridDates,
     SegmentedControl,
     type SegmentedControlOption,
   } from '@kenn-io/kit-ui'
@@ -16,7 +15,6 @@
   import PeriodMonths from './PeriodMonths.svelte'
   import {
     anchorDate,
-    calendarStep,
     CHOOSER_KEYS,
     chooserTab,
     chooserTabForKey,
@@ -86,11 +84,6 @@
     onpick(periodContaining(date, 'day'))
   }
 
-  // Calendar days are the only buttons in the body with a pressed state.
-  const dayButtons = (): HTMLElement[] => [
-    ...(body?.querySelectorAll<HTMLElement>('button[aria-pressed]') ?? []),
-  ]
-
   // Day and Custom each keep their own calendar month.
   function shownMonth(): string {
     return tab === 'day' ? dayMonth : customMonth
@@ -100,7 +93,7 @@
     if (tab === 'day') dayMonth = month
     else customMonth = month
     await tick()
-    dayButtons()[monthGridDates(month).indexOf(date)]?.focus()
+    body?.querySelector<HTMLElement>(`[data-date="${date}"]`)?.focus()
   }
 
   // A calendar focuses its selected day, else the anchor, kept inside first to latest.
@@ -127,18 +120,6 @@
     panel?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus()
   }
 
-  function stepDay(event: KeyboardEvent): boolean {
-    if (tab !== 'day' && tab !== 'custom') return false
-    const index = event.target instanceof HTMLElement ? dayButtons().indexOf(event.target) : -1
-    const month = shownMonth()
-    const date = monthGridDates(month)[index]
-    if (date === undefined) return false
-    const next = calendarStep(event.key, date, month, { first, latest })
-    if (!next) return false
-    void focusDay(next.date, next.month)
-    return true
-  }
-
   // The chooser's keys win over the global shortcuts while it is open.
   function handleKey(event: KeyboardEvent): boolean {
     if (event.key === 'a') {
@@ -151,13 +132,19 @@
       void focusBody()
       return true
     }
+    return false
+  }
+
+  // Down and Enter on a tab move into its body. Taken during capture, because kit's tabs use Down
+  // to pick the next tab.
+  function enterBody(event: KeyboardEvent): void {
+    const plain = !event.ctrlKey && !event.metaKey && !event.altKey
     const onTab =
       event.target instanceof HTMLElement && event.target.getAttribute('role') === 'radio'
-    if (onTab && (event.key === 'ArrowDown' || event.key === 'Enter')) {
-      void focusBody()
-      return true
-    }
-    return stepDay(event)
+    if (!plain || !onTab || (event.key !== 'ArrowDown' && event.key !== 'Enter')) return
+    event.preventDefault()
+    event.stopPropagation()
+    void focusBody()
   }
 
   function keydown(event: KeyboardEvent): void {
@@ -197,10 +184,12 @@
 <div
   class="mf-period-chooser kit-popover-card"
   style={position}
+  // kit-ui-check-ignore: another component owns the button this hangs from, so kit's Popover can't.
   role="dialog"
   aria-label="Choose period"
   tabindex="-1"
   bind:this={panel}
+  onkeydowncapture={enterBody}
   onkeydown={keydown}
   onfocusout={focusout}
 >

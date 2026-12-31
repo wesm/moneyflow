@@ -54,6 +54,7 @@ export interface EditorKeyState {
  * highlighted, Enter stages the typed text.
  */
 export function editorKey(event: KeyLike, state: EditorKeyState): EditorKeyAction {
+  // kit-ui-check-ignore: this key table takes plain objects, not only KeyboardEvents.
   if (event.isComposing || event.keyCode === 229) return 'none'
   const inCombobox = state.focus === 'combobox'
   const listOpen = inCombobox && state.listOpen

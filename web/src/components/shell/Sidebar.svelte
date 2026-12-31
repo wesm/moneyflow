@@ -21,6 +21,8 @@
   import { status, type WriteProgress } from '../../lib/shell/status.svelte'
 
   interface Props {
+    /** The element that holds the sidebar. Clicks outside it belong to the host page. */
+    shell: HTMLElement | undefined
     projection: ViewProjection
     pending: PendingSummary
     write?: WriteProgress | undefined
@@ -39,6 +41,7 @@
   }
 
   let {
+    shell,
     projection,
     pending,
     write,
@@ -93,12 +96,19 @@
     }
   }
 
+  // The event's path is fixed when the click happens, so it still holds after the drawer closes and
+  // removes the clicked link.
+  function inShell(event: MouseEvent): boolean {
+    return shell !== undefined && event.composedPath().includes(shell)
+  }
+
   /**
    * Entries run view actions in place; their links only give them a target. An unavailable entry
    * says why in the status line. Focus moves to the entry first, as WebKit does not focus a
    * clicked link.
    */
   function entryClicked(event: MouseEvent): void {
+    if (!inShell(event)) return
     const link = event.target instanceof Element ? event.target.closest('a') : null
     const all = [...items.explore, ...items.maintain]
     const item = all.find((entry) => link?.getAttribute('href') === `#${entry.id}`)
@@ -119,8 +129,9 @@
    * that button, which then left the page with the drawer's content.
    */
   function menuClicked(event: MouseEvent): void {
+    if (!inShell(event)) return
     const target = event.target instanceof Element ? event.target : null
-    const menu = target?.closest('header button[aria-haspopup="dialog"]')
+    const menu = target?.closest('.kit-app-sidebar__bar button[aria-haspopup="dialog"]')
     if (menu instanceof HTMLElement) menu.focus({ preventScroll: true })
   }
 
@@ -196,17 +207,20 @@
   {/if}
 {/snippet}
 
-<!-- The entries are links: Enter clicks them, and this handler sees that click. -->
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="mf-sidebar" onclick={entryClicked} onclickcapture={menuClicked}>
-  <AppSidebar
-    {groups}
-    location={{ section: current, view: null }}
-    page={projection.canonical_query}
-    storageKey="moneyflow-sidebar"
-    label="Workspace"
-    {brand}
-    {narrowBar}
-    {footer}
-  />
-</div>
+<!--
+  On the document, not a wrapper: kit measures the sidebar's parent to choose between the full
+  sidebar, the rail, and the drawer. The entries are links: Enter clicks them, and this handler
+  sees that click.
+-->
+<svelte:document onclick={entryClicked} onclickcapture={menuClicked} />
+
+<AppSidebar
+  {groups}
+  location={{ section: current, view: null }}
+  page={projection.canonical_query}
+  storageKey="moneyflow-sidebar"
+  label="Workspace"
+  {brand}
+  {narrowBar}
+  {footer}
+/>

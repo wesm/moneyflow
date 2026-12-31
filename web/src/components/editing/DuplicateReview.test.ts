@@ -26,21 +26,23 @@ describe('DuplicateReview', () => {
     select.focus()
     await fireEvent.keyDown(select, { key: 'x' })
     expect(controller.requestDelete).toHaveBeenCalledTimes(1)
-    await fireEvent.keyDown(window, { key: 'Escape' })
+    await fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(close).toHaveBeenCalledTimes(1)
   })
 
   it('shows focused transaction information with i and returns to review', async () => {
     const controller = duplicateController()
-    render(DuplicateReview, { controller, onclose: vi.fn() })
+    const close = vi.fn()
+    render(DuplicateReview, { controller, onclose: close })
 
     await fireEvent.keyDown(window, { key: 'i' })
     expect(screen.getByRole('region', { name: 'Transaction information' }).textContent).toContain(
       'Example Merchant',
     )
-    await fireEvent.keyDown(window, { key: 'Escape' })
+    await fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.queryByRole('region', { name: 'Transaction information' })).toBeNull()
     expect(screen.getByRole('grid', { name: 'Likely duplicate transactions' })).not.toBeNull()
+    expect(close).not.toHaveBeenCalled()
   })
 
   it('keeps the confirmation visible while submitting, with only Cancel enabled', async () => {
