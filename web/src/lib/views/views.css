@@ -329,6 +329,12 @@
     min-width: 4.5rem;
   }
 
+  /* kit keeps the chosen option blue on the highlight, which fails WCAG AA contrast in dark; the
+     check mark still shows the choice (upstream candidate). */
+  .kit-select-dropdown__option.selected.highlighted {
+    color: var(--text-primary);
+  }
+
   /* kit FilterDropdown fades unchecked items to half opacity, which fails WCAG AA contrast;
      the check mark and dot still show the state (upstream candidate). */
   .mf-filters-chip .kit-filter-dropdown__panel .kit-filter-dropdown__item:not(.active) {
@@ -512,9 +518,6 @@
   }
 
   /* Only a click handler around kit's sidebar; the sidebar lays itself out in the shell. */
-  .mf-sidebar {
-    display: contents;
-  }
   .mf-sidebar__brand {
     display: flex;
     flex-direction: column;
@@ -533,8 +536,8 @@
   }
   /* Touch targets in the drawer: these out-rank kit's scoped component rules, which tie at two
      classes. */
-  .mf-sidebar .mf-sidebar__footer--drawer .kit-icon-button,
-  .mf-sidebar .mf-sidebar__footer--drawer .kit-button {
+  .mf-sidebar__footer.mf-sidebar__footer--drawer .kit-icon-button,
+  .mf-sidebar__footer.mf-sidebar__footer--drawer .kit-button {
     min-width: 44px;
     min-height: 44px;
   }
@@ -775,6 +778,9 @@
   }
   .mf-view-sheet .mf-break-down__label {
     display: none;
+  }
+  .mf-view-sheet .kit-select-dropdown {
+    --kit-select-dropdown-max-width: none;
   }
   .mf-view-sheet .kit-select-dropdown,
   .mf-view-sheet .kit-filter-dropdown,

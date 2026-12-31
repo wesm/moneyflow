@@ -120,7 +120,7 @@
    */
   function menuClicked(event: MouseEvent): void {
     const target = event.target instanceof Element ? event.target : null
-    const menu = target?.closest('header button[aria-haspopup="dialog"]')
+    const menu = target?.closest('.kit-app-sidebar__bar button[aria-haspopup="dialog"]')
     if (menu instanceof HTMLElement) menu.focus({ preventScroll: true })
   }
 
@@ -196,17 +196,20 @@
   {/if}
 {/snippet}
 
-<!-- The entries are links: Enter clicks them, and this handler sees that click. -->
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="mf-sidebar" onclick={entryClicked} onclickcapture={menuClicked}>
-  <AppSidebar
-    {groups}
-    location={{ section: current, view: null }}
-    page={projection.canonical_query}
-    storageKey="moneyflow-sidebar"
-    label="Workspace"
-    {brand}
-    {narrowBar}
-    {footer}
-  />
-</div>
+<!--
+  On the document, not a wrapper: kit measures the sidebar's parent to choose between the full
+  sidebar, the rail, and the drawer. The entries are links: Enter clicks them, and this handler
+  sees that click.
+-->
+<svelte:document onclick={entryClicked} onclickcapture={menuClicked} />
+
+<AppSidebar
+  {groups}
+  location={{ section: current, view: null }}
+  page={projection.canonical_query}
+  storageKey="moneyflow-sidebar"
+  label="Workspace"
+  {brand}
+  {narrowBar}
+  {footer}
+/>

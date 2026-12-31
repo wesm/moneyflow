@@ -60,7 +60,7 @@
   {#if expanded && total}
     <div class="mf-review-op__targets" id={`${id}-targets`}>
       {#if targets.length}
-        <Table ariaLabel="Affected transactions" stickyHeader={false} zebra={false} unsorted>
+        <Table aria-label="Affected transactions" stickyHeader={false} zebra={false} unsorted>
           {#snippet header()}
             <th scope="col">Date</th>
             <th scope="col">Merchant</th>

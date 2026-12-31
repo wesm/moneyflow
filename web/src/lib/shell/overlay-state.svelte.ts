@@ -1,3 +1,4 @@
+import { isComposingKey } from '@kenn-io/kit-ui'
 import { tick, untrack } from 'svelte'
 import type { Attachment } from 'svelte/attachments'
 
@@ -164,8 +165,8 @@ export class OverlayState {
         if (event.key !== 'Escape' || event.defaultPrevented) return
         if (this.#layers.at(-1) !== layer) return
         // An Esc that cancels text composition belongs to the input method. Keep it from the
-        // window's Escape handlers too, or the panel's dialog closes. Safari reports it as 229.
-        if (event.isComposing || event.keyCode === 229) {
+        // window's Escape handlers too, or the panel's dialog closes.
+        if (isComposingKey(event)) {
           event.stopPropagation()
           return
         }

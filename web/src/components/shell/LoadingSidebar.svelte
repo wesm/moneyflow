@@ -29,15 +29,13 @@
   {/if}
 {/snippet}
 
-<div class="mf-sidebar">
-  <AppSidebar
-    groups={[]}
-    location={{ section: null, view: null }}
-    page=""
-    storageKey="moneyflow-sidebar"
-    label="Workspace"
-    {brand}
-    {narrowBar}
-    {footer}
-  />
-</div>
+<AppSidebar
+  groups={[]}
+  location={{ section: null, view: null }}
+  page=""
+  storageKey="moneyflow-sidebar"
+  label="Workspace"
+  {brand}
+  {narrowBar}
+  {footer}
+/>

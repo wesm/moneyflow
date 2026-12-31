@@ -45,12 +45,6 @@
 
   function handleKeydown(event: KeyboardEvent): void {
     if (suspended || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return
-    if (event.key === 'Escape') {
-      if (running && !exportState.canCancel) return
-      event.preventDefault()
-      close()
-      return
-    }
     if (
       event.key === 'Enter' &&
       !(event.target instanceof HTMLButtonElement) &&
@@ -65,12 +59,7 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<Modal
-  title="Export transactions"
-  closeLabel="Cancel export"
-  width="min(480px, calc(100vw - 32px))"
-  onclose={close}
->
+<Modal title="Export transactions" width="min(480px, calc(100vw - 32px))" onclose={close}>
   <div class="export-dialog" bind:this={container}>
     <fieldset>
       <legend class="editing-label">Format</legend>

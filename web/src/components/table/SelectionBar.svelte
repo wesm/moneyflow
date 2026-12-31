@@ -48,7 +48,7 @@
   <div class="mf-selection-bar__actions">
     {#each buttons as button (button.action)}
       {#if button.reason}
-        <Tooltip text={button.reason} align="end">{@render action(button)}</Tooltip>
+        <Tooltip text={button.reason} align="end" focusable>{@render action(button)}</Tooltip>
       {:else}
         {@render action(button)}
       {/if}

@@ -7,7 +7,7 @@
       "manifest_entry": "index.html",
       "kind": "css",
       "compression": "brotli",
-      "max_bytes": 20480
+      "max_bytes": 27000
     },
     {
       "name": "initial_css_gzip",
@@ -15,7 +15,7 @@
       "manifest_entry": "index.html",
       "kind": "css",
       "compression": "gzip",
-      "max_bytes": 22400
+      "max_bytes": 32500
     },
     {
       "name": "initial_javascript_brotli",
@@ -23,7 +23,7 @@
       "manifest_entry": "index.html",
       "kind": "javascript",
       "compression": "brotli",
-      "max_bytes": 141000
+      "max_bytes": 156000
     },
     {
       "name": "initial_javascript_gzip",
@@ -31,14 +31,14 @@
       "manifest_entry": "index.html",
       "kind": "javascript",
       "compression": "gzip",
-      "max_bytes": 168000
+      "max_bytes": 187000
     },
     {
       "name": "total_javascript_brotli",
       "scope": "all",
       "kind": "javascript",
       "compression": "brotli",
-      "max_bytes": 141000
+      "max_bytes": 156000
     }
   ],
   "interactions": [

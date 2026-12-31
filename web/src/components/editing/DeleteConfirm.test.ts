@@ -71,7 +71,7 @@ describe('DeleteConfirm', () => {
     expect(dialog.textContent).toContain('Delete 2 transactions?')
     const described = document.getElementById(dialog.getAttribute('aria-describedby') ?? '')
     expect(described?.textContent).toBe('Delete 2 transactions?')
-    const hints = Array.from(dialog.querySelectorAll('kbd'), (key) =>
+    const hints = Array.from(dialog.querySelectorAll('kbd[aria-label]'), (key) =>
       key.getAttribute('aria-label'),
     )
     expect(hints).toEqual(['Enter', 'Esc'])

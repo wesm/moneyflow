@@ -211,6 +211,11 @@
     return () => {
       if (untrack(() => overlays.current) === 'navigation') overlays.close('keep')
       if (document.activeElement === document.body) focusGrid()
+      // A window that grows past the drawer takes the menu button with it. kit then focuses the
+      // nearest control, in the sidebar; the grid is where the user was.
+      void tick().then(() => {
+        if (!overlays.current && !document.querySelector('.kit-app-sidebar__bar')) focusGrid()
+      })
     }
   })
   $effect(() => {

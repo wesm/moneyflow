@@ -54,7 +54,7 @@ describe('ExportDialog', () => {
       expect(screen.getByText('The export could not be completed. Try again.')).not.toBeNull(),
     )
     expect(screen.getByRole('dialog', { name: 'Export transactions' })).not.toBeNull()
-    await fireEvent.keyDown(window, { key: 'Escape' })
+    await fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(onclose).toHaveBeenCalledTimes(1)
   })
 
@@ -82,8 +82,8 @@ describe('ExportDialog', () => {
     render(ExportDialog, { controller, onclose })
 
     await fireEvent.click(screen.getByRole('button', { name: /^Export$/ }))
-    expect(screen.getAllByRole('button', { name: /^Cancel export$/ })).toHaveLength(2)
-    await fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.getByRole('button', { name: 'Cancel export' })).not.toBeNull()
+    await fireEvent.keyDown(document.body, { key: 'Escape' })
 
     expect(onclose).not.toHaveBeenCalled()
     expect(screen.getByRole('dialog', { name: 'Export transactions' })).not.toBeNull()

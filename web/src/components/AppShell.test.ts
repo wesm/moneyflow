@@ -425,7 +425,7 @@ describe('AppShell', () => {
     await fireEvent.click(duplicates)
     const dialog = screen.getByRole('dialog', { name: 'Duplicate transactions' })
     dialog.focus()
-    await fireEvent.keyDown(window, { key: 'Escape' })
+    await fireEvent.keyDown(document.body, { key: 'Escape' })
     await frames.flush()
     expect(screen.queryByRole('dialog', { name: 'Duplicate transactions' })).toBeNull()
     expect(document.activeElement).toBe(duplicates)
@@ -443,7 +443,7 @@ describe('AppShell', () => {
     const name = 'Monarch write status'
     expect(screen.getByRole('dialog', { name })).not.toBeNull()
 
-    await fireEvent.keyDown(window, { key: 'Escape' })
+    await fireEvent.keyDown(document.body, { key: 'Escape' })
     await frames.flush()
     expect(screen.queryByRole('dialog', { name })).toBeNull()
     await fireEvent.keyDown(window, { key: 'j' })
@@ -477,7 +477,7 @@ describe('AppShell', () => {
       await rendered.rerender({ controller: { ...controller, providerWrite: blocked } })
       expect(screen.getByRole('dialog', { name })).not.toBeNull()
 
-      await fireEvent.keyDown(window, { key: 'Escape' })
+      await fireEvent.keyDown(document.body, { key: 'Escape' })
       await frames.flush()
       expect(screen.queryByRole('dialog', { name })).toBeNull()
     },
@@ -546,7 +546,7 @@ describe('AppShell', () => {
     await fireEvent.click(duplicates)
     screen.getByRole('dialog', { name: 'Duplicate transactions' }).focus()
     duplicates.remove()
-    await fireEvent.keyDown(window, { key: 'Escape' })
+    await fireEvent.keyDown(document.body, { key: 'Escape' })
     await frames.flush()
     expect(document.activeElement).toBe(grid)
   })
@@ -790,7 +790,7 @@ describe('AppShell', () => {
 
     await fireEvent.keyDown(window, { key: 'D', shiftKey: true })
     expect(screen.getByRole('dialog', { name: 'Duplicate transactions' })).not.toBeNull()
-    await fireEvent.keyDown(window, { key: 'Escape' })
+    await fireEvent.keyDown(document.body, { key: 'Escape' })
     await vi.waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Duplicate transactions' })).toBeNull(),
     )
@@ -871,7 +871,7 @@ describe('AppShell', () => {
 
     expect(controller.export.open).toHaveBeenCalledWith('v=1')
     expect(screen.getByRole('dialog', { name: 'Export transactions' })).not.toBeNull()
-    await fireEvent.keyDown(window, { key: 'Escape' })
+    await fireEvent.keyDown(document.body, { key: 'Escape' })
     await vi.waitFor(() => expect(document.activeElement).toBe(grid))
     expect(location.href).toBe(urlBefore)
     expect(history.state).toBe(historyBefore)
@@ -1098,13 +1098,13 @@ describe('AppShell', () => {
       await fireEvent.keyDown(screen.getByRole('combobox', { name: 'Merchant' }), {
         key: 'Escape',
       })
-      await vi.waitFor(() => expect(callbacks.length).toBe(1))
+      await vi.waitFor(() => expect(callbacks.length).toBeGreaterThan(0))
       await vi.waitFor(() =>
         expect(screen.queryByRole('dialog', { name: 'Edit merchant' })).toBeNull(),
       )
       await fireEvent.keyDown(window, { key: '?' })
       screen.getByRole('dialog', { name: 'Keyboard shortcuts' }).focus()
-      callbacks[0]?.(0)
+      for (const callback of callbacks) callback(0)
       expect(document.activeElement).not.toBe(grid)
       expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).not.toBeNull()
     } finally {

@@ -26,7 +26,7 @@ describe('DuplicateReview', () => {
     select.focus()
     await fireEvent.keyDown(select, { key: 'x' })
     expect(controller.requestDelete).toHaveBeenCalledTimes(1)
-    await fireEvent.keyDown(window, { key: 'Escape' })
+    await fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(close).toHaveBeenCalledTimes(1)
   })
 
@@ -38,7 +38,7 @@ describe('DuplicateReview', () => {
     expect(screen.getByRole('region', { name: 'Transaction information' }).textContent).toContain(
       'Example Merchant',
     )
-    await fireEvent.keyDown(window, { key: 'Escape' })
+    await fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.queryByRole('region', { name: 'Transaction information' })).toBeNull()
     expect(screen.getByRole('grid', { name: 'Likely duplicate transactions' })).not.toBeNull()
   })

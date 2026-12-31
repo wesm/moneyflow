@@ -37,10 +37,10 @@ describe('PeriodChooser', () => {
     const { onpick } = await chooser()
     await fireEvent.click(screen.getByRole('radio', { name: 'Custom' }))
     const apply = screen.getByRole('button', { name: 'Apply' })
-    await fireEvent.click(screen.getByRole('button', { name: 'Apr 9, 2026' }))
+    await fireEvent.click(screen.getByRole('gridcell', { name: 'Thursday, April 9, 2026' }))
     expect((apply as HTMLButtonElement).disabled).toBe(true)
     await fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
-    await fireEvent.click(screen.getByRole('button', { name: 'Mar 10, 2026' }))
+    await fireEvent.click(screen.getByRole('gridcell', { name: 'Tuesday, March 10, 2026' }))
     expect(screen.getByRole('dialog', { name: 'Choose period' }).textContent).toContain(
       'Mar 10, 2026',
     )

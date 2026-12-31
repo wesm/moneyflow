@@ -302,13 +302,14 @@ test('the rail expands to the full sidebar, stays expanded after a reload, and c
   await expect(page.getByRole('grid', { name: 'Financial results' })).toBeFocused()
   await expect(collapse).toBeVisible()
 
-  // The full sidebar always shows at 1440 px and wider, so it offers nothing to collapse.
+  // The choice holds at every width above the drawer.
   await page.setViewportSize({ width: 1440, height: 900 })
-  await expect(collapse).toHaveCount(0)
-  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(card).toBeVisible()
 
   await collapse.focus()
   await page.keyboard.press('Enter')
+  await expect(card).toHaveCount(0)
+  await page.setViewportSize({ width: 1280, height: 800 })
   await expect(card).toHaveCount(0)
 })
 

@@ -60,7 +60,7 @@ test('arrows inside the Period segments change the kind without shifting it', as
 
 test('the period label shows its p key', async ({ page, server }) => {
   await openMoneyflow(page, server)
-  const badge = periodLabel(page).locator('kbd')
+  const badge = periodLabel(page).locator('kbd[aria-label]')
   await expect(badge).toBeVisible()
   await expect(badge).toContainText('p')
   await expect(periodLabel(page)).toHaveAccessibleName('All time')
@@ -118,14 +118,19 @@ test('d moves into the calendar, where arrows cross into the previous month', as
   await page.keyboard.press('p')
   await page.keyboard.press('d')
   await expect(chooser(page).getByRole('radio', { name: 'Day' })).toBeChecked()
-  const latest = chooser(page).getByRole('button', { name: 'Oct 7, 2026', exact: true })
+  const latest = chooser(page).getByRole('gridcell', { name: 'Wednesday, October 7, 2026' })
   await expect(latest).toBeFocused()
   await page.keyboard.press('ArrowRight')
+  const future = chooser(page).getByRole('gridcell', { name: 'Thursday, October 8, 2026' })
+  await expect(future).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(chooser(page)).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
   await expect(latest).toBeFocused()
   await page.keyboard.press('ArrowUp')
   await expect(chooser(page).getByRole('button', { name: /^September 2026/ })).toBeVisible()
   await page.keyboard.press('ArrowLeft')
-  const day = chooser(page).getByRole('button', { name: 'Sep 29, 2026', exact: true })
+  const day = chooser(page).getByRole('gridcell', { name: 'Tuesday, September 29, 2026' })
   await expect(day).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(chooser(page)).toBeHidden()
@@ -139,7 +144,7 @@ test('c picks custom endpoints with arrows and Enter', async ({ page, server }) 
   await page.keyboard.press('c')
   await expect(chooser(page).getByRole('radio', { name: 'Custom' })).toBeChecked()
   await expect(
-    chooser(page).getByRole('button', { name: 'Oct 7, 2026', exact: true }),
+    chooser(page).getByRole('gridcell', { name: 'Wednesday, October 7, 2026' }),
   ).toBeFocused()
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Enter')
@@ -180,7 +185,7 @@ test('a period after the data opens the chooser on the latest month', async ({ p
   await expect(chooser(page).getByRole('button', { name: 'Oct 2026' })).toBeFocused()
   await page.keyboard.press('d')
   await expect(
-    chooser(page).getByRole('button', { name: 'Oct 7, 2026', exact: true }),
+    chooser(page).getByRole('gridcell', { name: 'Wednesday, October 7, 2026' }),
   ).toBeFocused()
 })
 
@@ -216,10 +221,10 @@ test('Custom sets a range and All time clears it', async ({ page, server }) => {
   for (let month = 0; month < 7; month++) {
     await chooser(page).getByRole('button', { name: 'Previous month' }).click()
   }
-  await chooser(page).getByRole('button', { name: 'Mar 10, 2026', exact: true }).click()
+  await chooser(page).getByRole('gridcell', { name: 'Tuesday, March 10, 2026' }).click()
   await expect(apply).toBeDisabled()
   await chooser(page).getByRole('button', { name: 'Next month' }).click()
-  await chooser(page).getByRole('button', { name: 'Apr 9, 2026', exact: true }).click()
+  await chooser(page).getByRole('gridcell', { name: 'Thursday, April 9, 2026' }).click()
   await expect(chooser(page)).toContainText('Mar 10, 2026')
   await expect(chooser(page)).toContainText('Apr 9, 2026')
   await apply.click()
