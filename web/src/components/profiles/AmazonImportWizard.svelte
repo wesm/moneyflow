@@ -39,6 +39,14 @@
     await controller.start({ currency }, taxonomySource)
   }
 
+  function chooseSource(mode: 'files' | 'directory'): void {
+    if (mode === sourceMode) return
+    sourceMode = mode
+    // The new picker starts empty, so nothing chosen in the other one may be imported.
+    selectedFiles = []
+    localProblem = ''
+  }
+
   // An export also holds photos, returns and other records. Only the orders are sent.
   function chooseFiles(files: FileList | null): void {
     const chosen = Array.from(files ?? [])
@@ -125,8 +133,8 @@
         </p>
         <p>Files are copied into private staging and removed after the atomic import attempt.</p>
         <div class="profile-actions" aria-label="Amazon import source">
-          <Button onclick={() => (sourceMode = 'files')}>Files</Button>
-          <Button onclick={() => (sourceMode = 'directory')}>Directory</Button>
+          <Button onclick={() => chooseSource('files')}>Files</Button>
+          <Button onclick={() => chooseSource('directory')}>Directory</Button>
         </div>
         {#if sourceMode === 'files'}
           <label for="amazon-files">Amazon CSV files</label>

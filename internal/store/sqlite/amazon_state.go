@@ -32,7 +32,8 @@ func (profile *profile) LoadAmazonState(ctx context.Context) (store.AmazonImport
 	return state, nil
 }
 
-// LoadAmazonMatchSource returns only active committed Amazon source facts.
+// LoadAmazonMatchSource returns the committed Amazon purchases the profile still holds: neither
+// dropped by Amazon nor deleted by the user.
 func (profile *profile) LoadAmazonMatchSource(ctx context.Context) (store.AmazonMatchSourceState, error) {
 	transaction, err := profile.database.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -54,9 +55,13 @@ func (profile *profile) LoadAmazonMatchSource(ctx context.Context) (store.Amazon
 	if err != nil {
 		return store.AmazonMatchSourceState{}, err
 	}
+	deleted, err := loadDeletedAmazonItems(ctx, transaction)
+	if err != nil {
+		return store.AmazonMatchSourceState{}, err
+	}
 	active := make([]store.AmazonOrderItem, 0, len(items))
 	for _, item := range items {
-		if !item.Retired {
+		if _, gone := deleted[item.LocalTransactionID]; !gone && !item.Retired {
 			active = append(active, item)
 		}
 	}
@@ -64,6 +69,31 @@ func (profile *profile) LoadAmazonMatchSource(ctx context.Context) (store.Amazon
 		return store.AmazonMatchSourceState{}, mapDriverError(err, store.CodeStoreError)
 	}
 	return store.AmazonMatchSourceState{Revision: revision, Settings: *settings, Items: active}, nil
+}
+
+// loadDeletedAmazonItems finds the purchases Amazon still reports whose transaction the user
+// deleted.
+func loadDeletedAmazonItems(ctx context.Context, queryer snapshotQueryer) (map[domain.EntityID]struct{}, error) {
+	rows, err := queryer.QueryContext(ctx, `
+		SELECT local_transaction_id FROM amazon_order_items
+		WHERE retired = 0
+			AND NOT EXISTS (SELECT 1 FROM transactions WHERE id = local_transaction_id)`)
+	if err != nil {
+		return nil, loadFailure(err)
+	}
+	defer func() { _ = rows.Close() }()
+	deleted := make(map[domain.EntityID]struct{})
+	for rows.Next() {
+		var id domain.EntityID
+		if err = rows.Scan(&id); err != nil {
+			return nil, loadFailure(err)
+		}
+		deleted[id] = struct{}{}
+	}
+	if err = rows.Err(); err != nil {
+		return nil, loadFailure(err)
+	}
+	return deleted, nil
 }
 
 func loadAmazonState(ctx context.Context, queryer snapshotQueryer) (store.AmazonImportState, error) {

@@ -180,7 +180,7 @@ func validateAmazonImportPlan(state store.AmazonImportState, plan store.AmazonIm
 			return errors.New("amazon import plan does not install canonical settings")
 		}
 	}
-	if err := validateAmazonLedger(plan.Committed, plan.Settings, plan.Items); err != nil {
+	if err := validateAmazonLedger(plan.Committed, plan.Settings, plan.Items, state.DeletedItems()); err != nil {
 		return fmt.Errorf("amazon import plan ledger: %w", err)
 	}
 	changedParts := make([]string, 0, 7)
@@ -209,10 +209,13 @@ func validateAmazonImportPlan(state store.AmazonImportState, plan store.AmazonIm
 	return nil
 }
 
+// validateAmazonLedger checks that purchases and transactions describe each other. Only a purchase
+// in deleted may have no transaction, so a plan cannot drop one unnoticed.
 func validateAmazonLedger(
 	committed domain.CommittedProfile,
 	settings *store.AmazonSettings,
 	items []store.AmazonOrderItem,
+	deleted map[domain.EntityID]struct{},
 ) error {
 	if settings == nil {
 		if len(items) == 0 {
@@ -253,6 +256,12 @@ func validateAmazonLedger(
 		if item.Retired {
 			if exists {
 				return fmt.Errorf("item[%d] is retired but transaction remains active", index)
+			}
+			continue
+		}
+		if _, gone := deleted[item.LocalTransactionID]; gone {
+			if exists {
+				return fmt.Errorf("item[%d] brings back a deleted transaction", index)
 			}
 			continue
 		}

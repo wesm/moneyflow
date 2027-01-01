@@ -21,7 +21,7 @@ func TestAmazonReconcileExactRetiredEvidencePrecedesUnequalActiveSingleton(t *te
 		amazonIncomingRow("order-a", "ASIN-A", "returning-fingerprint", "a.csv", 2),
 		amazonIncomingRow("order-a", "ASIN-A", "changed-active", "a.csv", 3),
 	}
-	result, err := reconcileAmazonRows(existing, rows, []string{"order-a"}, store.ProposedAmazonIDs{})
+	result, err := reconcileAmazonRows(existing, rows, []string{"order-a"}, store.ProposedAmazonIDs{}, nil)
 	require.NoError(t, err)
 
 	byFingerprint := make(map[string]store.AmazonOrderItem)
@@ -44,7 +44,7 @@ func TestAmazonReconcileObservedShrinkAndAbsentOrder(t *testing.T) {
 		amazonStoredItem("transaction-absent", "source-absent", "order-absent", "ASIN-C", "absent", false),
 	}
 	rows := []amazon.Row{amazonIncomingRow("order-seen", "ASIN-A", "keep", "a.csv", 2)}
-	result, err := reconcileAmazonRows(existing, rows, []string{"order-seen"}, store.ProposedAmazonIDs{})
+	result, err := reconcileAmazonRows(existing, rows, []string{"order-seen"}, store.ProposedAmazonIDs{}, nil)
 	require.NoError(t, err)
 
 	items := make(map[domain.EntityID]store.AmazonOrderItem)
@@ -65,7 +65,7 @@ func TestAmazonReconcileOrderWideASINLessSingletonSurvivesLabelKeyChange(t *test
 	existing[0].ASINLessKey = "amazon:asinless:old"
 	row := amazonIncomingRow("order-a", "", "new", "a.csv", 2)
 	row.ASINLessKey = "amazon:asinless:new"
-	result, err := reconcileAmazonRows(existing, []amazon.Row{row}, []string{"order-a"}, store.ProposedAmazonIDs{})
+	result, err := reconcileAmazonRows(existing, []amazon.Row{row}, []string{"order-a"}, store.ProposedAmazonIDs{}, nil)
 	require.NoError(t, err)
 	require.Len(t, result.Items, 1)
 	assert.Equal(t, domain.EntityID("transaction-a"), result.Items[0].LocalTransactionID)
