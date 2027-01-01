@@ -120,6 +120,11 @@ export class OverlayState {
     })
   }
 
+  /** Closes the merchant or category editor or the delete confirmation, if one is open. */
+  closeRowEdit(): void {
+    if (this.editTarget || this.deleteTarget) this.close('grid')
+  }
+
   /**
    * Closes the open overlay after a press outside it, as `close('keep')` does. Focus stays where
    * the press put it, but a press on a spot that takes no focus leaves focus on the page body,

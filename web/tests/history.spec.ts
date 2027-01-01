@@ -41,6 +41,30 @@ test('@smoke browser history, Esc, refresh, and selection retain server state', 
   await expect(page.getByRole('searchbox', { name: 'Search transactions' })).toHaveValue('noodle')
 })
 
+for (const [key, name] of [
+  ['m', 'Edit merchant'],
+  ['c', 'Change category'],
+  ['x', 'Confirm deletion'],
+] as const) {
+  test(`browser Back closes the dialog ${key} opened instead of retargeting it`, async ({
+    page,
+    server,
+  }) => {
+    await openMoneyflow(page, server)
+    await page.keyboard.press('Enter')
+    await expect(breadcrumb(page).getByRole('listitem')).toHaveCount(2)
+    await page.keyboard.press(key)
+    const dialog = page.getByRole(key === 'x' ? 'alertdialog' : 'dialog', { name })
+    await expect(dialog).toBeVisible()
+
+    await page.goBack()
+
+    await expect(breadcrumb(page)).toHaveText('Merchants')
+    await expect(dialog).toBeHidden()
+    await expect(page.getByRole('grid', { name: 'Financial results' })).toBeFocused()
+  })
+}
+
 test('browser Back during a search preview does not apply the search later', async ({
   page,
   server,
