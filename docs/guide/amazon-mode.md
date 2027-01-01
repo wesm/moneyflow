@@ -55,7 +55,7 @@ Amounts use the profile's currency and scale: USD with scale 2 stores `12.34` as
 `1234` minor units. Those settings cannot change after the first successful import.
 One export can hold orders from Amazon sites in several countries. Moneyflow imports those in the
 profile's currency and reports how many it skipped; import the same export into another profile to
-see them. An export with nothing in the profile's currency is rejected.
+see them. An export with no purchases in the profile's currency is rejected.
 
 To copy another profile's committed categories and groups on the first import, add
 `--clone-taxonomy-from NAME_OR_ID`. This is a one-time copy, not ongoing synchronization.

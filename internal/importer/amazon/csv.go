@@ -91,10 +91,10 @@ func Parse(
 		candidate.ObservedOrderIDs = append(candidate.ObservedOrderIDs, orderID)
 	}
 	slices.Sort(candidate.ObservedOrderIDs)
+	if len(candidate.Rows) == 0 && candidate.firstOtherCurrency != nil {
+		return Candidate{}, candidate.firstOtherCurrency
+	}
 	if len(candidate.Rows) == 0 && len(candidate.ObservedOrderIDs) == 0 {
-		if candidate.firstOtherCurrency != nil {
-			return Candidate{}, candidate.firstOtherCurrency
-		}
 		return Candidate{}, newError(CodeEmpty, ErrEmpty)
 	}
 	digestFields := []string{"amazon-candidate-v1"}

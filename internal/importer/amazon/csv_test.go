@@ -106,9 +106,12 @@ func TestParseSkipsAndCountsOrdersInOtherCurrencies(t *testing.T) {
 	assert.Equal(t, 1, candidate.OtherCurrencyRecordCount)
 }
 
-func TestParseRejectsAnExportWithNothingInTheProfileCurrency(t *testing.T) {
+// The first import fixes a profile's currency, so a cancelled order must not let
+// an export in another currency through.
+func TestParseRejectsAnExportWithNoPurchasesInTheProfileCurrency(t *testing.T) {
 	t.Parallel()
 	file := sourceCSV(t, "Order History.csv", currentHeader+
+		"ASIN1,EUR,2026-08-18,order-cancelled,Cancelled,0,Example Product,Not Available,0,12.34,Amazon.de\n"+
 		"ASIN1,EUR,2026-08-19,order-1,Closed,1,Example Product,Shipped,12.34,12.34,Amazon.de\n")
 
 	_, err := Parse(context.Background(), []SourceFile{file}, Settings{
@@ -117,7 +120,7 @@ func TestParseRejectsAnExportWithNothingInTheProfileCurrency(t *testing.T) {
 	var parseError *Error
 	require.ErrorAs(t, err, &parseError)
 	assert.Equal(t, Coordinate{
-		RelativeFilename: "Order History.csv", Record: 1, Column: "Currency", Reason: "currency_mismatch",
+		RelativeFilename: "Order History.csv", Record: 2, Column: "Currency", Reason: "currency_mismatch",
 	}, parseError.Coordinate)
 }
 
