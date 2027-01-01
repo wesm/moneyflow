@@ -163,6 +163,33 @@ func TestAmazonImportWithNothingNewKeepsUndoneEdits(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func TestAmazonImportWithEveryPurchaseDeletedKeepsUndoneEdits(t *testing.T) {
+	t.Parallel()
+	edits := newAmazonEdits(t)
+	edits.stage("Example Book", ActionDeleteTransaction, EditInput{})
+	edits.stage("Example Toy", ActionDeleteTransaction, EditInput{})
+	edits.commit()
+	_, err := edits.service.Mutate(t.Context(), MutationRequest{
+		Action: ActionManageGroups, ExpectedRevision: edits.service.Revision(),
+		State: DefaultViewState(), Selection: EmptySelection(),
+		Input: EditInput{Taxonomy: TaxonomyCreate, EntityID: "group_example", Label: "Example Group"},
+	})
+	require.NoError(t, err)
+	_, err = edits.service.Undo(t.Context(), edits.service.Revision())
+	require.NoError(t, err)
+	before := edits.service.Revision()
+
+	result, err := edits.service.ImportAmazon(t.Context(), amazonOrders(
+		t, amazonPurchase{"order-book", "ASIN-BOOK", "Example Book"}, amazonPurchase{"order-toy", "ASIN-TOY", "Example Toy"},
+	))
+
+	require.NoError(t, err)
+	assert.True(t, result.NoOp)
+	assert.Equal(t, before, edits.service.Revision())
+	_, err = edits.service.Redo(t.Context(), edits.service.Revision())
+	assert.NoError(t, err)
+}
+
 // Amazon can stop reporting a purchase and report it again later. That must not undo the user's
 // deletion, but a purchase only Amazon dropped comes back.
 func TestAmazonImportKeepsADeletionThroughAPurchaseAmazonDrops(t *testing.T) {

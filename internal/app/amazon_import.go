@@ -600,6 +600,9 @@ func amazonMerchantValues(values map[domain.EntityID]domain.Merchant) []domain.M
 	return result
 }
 func amazonTransactionValues(values map[domain.EntityID]domain.TransactionRecord) []domain.TransactionRecord {
+	if len(values) == 0 {
+		return nil // as loaded, so an import that changes nothing compares equal
+	}
 	result := make([]domain.TransactionRecord, 0, len(values))
 	for _, value := range values {
 		result = append(result, value)
