@@ -81,8 +81,11 @@ func TestPasteIsNotReadAsCommands(t *testing.T) {
 	model := newPersistentModel(t, app.NewSession()).model
 	model = paste(t, model, "h")
 	assert.Zero(t, model.service.Pending().ActiveOperations)
-	model = paste(t, press(t, model, keyRune('q')), "y")
-	assert.Equal(t, overlayQuit, model.overlay)
+
+	model = press(t, model, keyRune('q'))
+	require.Equal(t, overlayQuit, model.overlay)
+	_, command := model.Update(tea.PasteMsg{Content: "y"})
+	assert.Nil(t, command, "a pasted y must not confirm quitting")
 }
 
 func TestEnterInAnUntouchedEditorStagesNothing(t *testing.T) {
