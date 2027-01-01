@@ -204,6 +204,9 @@
     if (charts.dialogOpen) charts.setDialog(false)
     if (overlays.current === 'view') overlays.close()
   })
+  // An editor or delete confirmation names rows of the view it opened over, but a stage acts on
+  // the view and selection shown then. Back and Forward change those under it, so it closes.
+  $effect(() => controller.viewState.listen(() => overlays.closeRowEdit()))
   // The open drawer is the navigation overlay: it holds the shortcut scope, so keys pressed in it
   // do not reach the grid behind it.
   $effect(() => {

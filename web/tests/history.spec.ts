@@ -41,6 +41,53 @@ test('@smoke browser history, Esc, refresh, and selection retain server state', 
   await expect(page.getByRole('searchbox', { name: 'Search transactions' })).toHaveValue('noodle')
 })
 
+for (const [key, name] of [
+  ['m', 'Edit merchant'],
+  ['c', 'Change category'],
+  ['x', 'Confirm deletion'],
+] as const) {
+  test(`browser Back closes the dialog ${key} opened instead of retargeting it`, async ({
+    page,
+    server,
+  }) => {
+    await openMoneyflow(page, server)
+    await page.keyboard.press('Enter')
+    await expect(breadcrumb(page).getByRole('listitem')).toHaveCount(2)
+    await page.keyboard.press(key)
+    const dialog = page.getByRole(key === 'x' ? 'alertdialog' : 'dialog', { name })
+    await expect(dialog).toBeVisible()
+
+    await page.goBack()
+
+    await expect(breadcrumb(page)).toHaveText('Merchants')
+    await expect(dialog).toBeHidden()
+    await expect(page.getByRole('grid', { name: 'Financial results' })).toBeFocused()
+  })
+}
+
+test('browser Back to another selection of the same view closes an open editor', async ({
+  page,
+  server,
+}) => {
+  await openMoneyflow(page, server)
+  await page.keyboard.press('Space')
+  await page.keyboard.press('j')
+  await page.keyboard.press('Space')
+  const selected = page.getByRole('row', { selected: true })
+  await expect(selected).toHaveCount(2)
+  await page.getByRole('link', { name: 'Merchants', exact: true }).click()
+  await expect(selected).toHaveCount(0)
+  await page.getByRole('grid', { name: 'Financial results' }).focus()
+  await page.keyboard.press('c')
+  const editor = page.getByRole('dialog', { name: 'Change category' })
+  await expect(editor).toBeVisible()
+
+  await page.goBack()
+
+  await expect(selected).toHaveCount(2)
+  await expect(editor).toBeHidden()
+})
+
 test('browser Back during a search preview does not apply the search later', async ({
   page,
   server,
