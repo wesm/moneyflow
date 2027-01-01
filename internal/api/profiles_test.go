@@ -84,7 +84,7 @@ func TestProfileAPIRouteReportsWhyAProfileCouldNotBeOpened(t *testing.T) {
 			err: fmt.Errorf("open profile: %w", store.NewError(
 				store.CodeSchemaIncompatible, errors.New("resolver-private-detail"),
 			)),
-			status: http.StatusConflict, code: "schema_incompatible", detail: "choose Add profile",
+			status: http.StatusConflict, code: "schema_incompatible", detail: "Choose Add profile",
 		},
 		{
 			name: "newer schema",

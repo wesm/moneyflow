@@ -52,7 +52,7 @@ func newSameNameProfile(t *testing.T, kind string, withTwin bool) sameNameProfil
 			fakeProviderSource: source, writer: &scriptedProviderWriter{identity: identity},
 		},
 		Provider: kind, Currency: "USD", Scale: 2,
-		Renderer: "tui", InstanceID: "same-name", Now: providerWriteTime,
+		Renderer: "cli", InstanceID: "same-name", Now: providerWriteTime,
 	}))
 	profile := sameNameProfile{service: service, handle: handle, source: source}
 	profile.refresh(t)

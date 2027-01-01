@@ -365,7 +365,7 @@ async function build() {
   await stagePages(
     resolve(docs, ".screenshots"),
     resolve(output, "screenshots"),
-    ["tui-browse.svg", "web-browse.png"],
+    ["web-browse.png"],
   );
   await cp(resolve(docs, "CNAME"), resolve(output, "CNAME"));
   await writeFile(resolve(output, ".nojekyll"), "");

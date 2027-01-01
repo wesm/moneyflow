@@ -414,7 +414,7 @@ func currenciesToWire(currencies []domain.CurrencyCount) []CurrencyCount {
 	return wire
 }
 
-// capabilitiesToWire lists every action the web offers, with keyless ones carrying no key.
+// capabilitiesToWire lists every action, with keyless ones carrying no key.
 func capabilitiesToWire(projection app.WebProjection) []Capability {
 	availableActions := make(map[app.ActionID]struct{}, len(projection.Actions))
 	for _, actionID := range projection.Actions {
@@ -426,9 +426,6 @@ func capabilitiesToWire(projection app.WebProjection) []Capability {
 	}
 	var capabilities []Capability
 	for _, definition := range app.ReadOnlyActions() {
-		if !definition.Web {
-			continue
-		}
 		_, available := availableActions[definition.ID]
 		reason := ""
 		if dynamic, exists := dynamicCapabilities[definition.ID]; exists {

@@ -30,38 +30,7 @@ func Open(ctx context.Context, root string) (*Runtime, error) {
 	if err != nil {
 		return nil, err
 	}
-	return OpenProfile(ctx, paths, filepath.Join(root, "provider"), "tui")
-}
-
-// OpenLocal copies the same synthetic committed fixture into an unbound profile.
-// This covers local-only taxonomy edits without inventing remote capabilities.
-func OpenLocal(ctx context.Context, root string) (*Runtime, error) {
-	seed, err := Open(ctx, filepath.Join(root, "seed"))
-	if err != nil {
-		return nil, err
-	}
-	snapshot, err := seed.Profile.Load(ctx)
-	if closeErr := seed.Close(); err != nil || closeErr != nil {
-		return nil, errors.Join(err, closeErr)
-	}
-	paths, err := home.ResolveRoot(filepath.Join(root, "local"), nil, "")
-	if err != nil {
-		return nil, err
-	}
-	options := sqlite.DefaultOptions
-	options.Now = seed.Provider.Now
-	profile, err := sqlite.Open(ctx, paths, options)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = profile.CreateSeededProfile(ctx, snapshot.Committed); err != nil {
-		return nil, errors.Join(err, profile.Close())
-	}
-	service, err := app.NewProfileService(ctx, profile)
-	if err != nil {
-		return nil, errors.Join(err, profile.Close())
-	}
-	return &Runtime{Profile: profile, Service: service, Provider: seed.Provider, Paths: paths}, nil
+	return OpenProfile(ctx, paths, filepath.Join(root, "provider"), "cli")
 }
 
 // OpenProfile also serves catalog-backed browser profiles, preserving both stores on reopen.

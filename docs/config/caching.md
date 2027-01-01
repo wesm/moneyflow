@@ -1,83 +1,92 @@
 # Profiles, storage, and refresh
 
-Find your data, check past edits, control refreshes, and back up a profile. Moneyflow works from
-the data saved in each profile. It downloads from the provider only when you refresh or a
-scheduled refresh is due. Pending edits are saved in the profile as an ordered list that undo and
-redo move through.
+Find where your profiles live, rename or back them up, inspect the edit audit log, and see when
+provider data refreshes. Moneyflow reads from local SQLite files and contacts providers only
+when you refresh, when a scheduled refresh is due, or when you commit Monarch or YNAB edits.
+Pending edits live in the profile as an ordered journal that undo and redo step through.
 
-## Where is my data?
+## Where your data lives
 
-Profiles live in `~/.moneyflow`. Set `MONEYFLOW_HOME` to use another directory. Moneyflow
-refuses a directory that holds Python Moneyflow data; see
-[moving to Go](../getting-started/transition.md).
-Each profile lives under `profiles/<profile-id>/` and includes `moneyflow.db`.
-Credential and session files are separate from that database.
+Profiles live in `~/.moneyflow` unless `MONEYFLOW_HOME` points elsewhere. Moneyflow refuses a
+directory containing Python Moneyflow files; see
+[Moving from Python to Go](../getting-started/transition.md).
 
-The database is not application-encrypted. Use storage and backups appropriate for financial
-data. The [provider guides](../index.md) explain which credentials are encrypted and which
-session files are only owner-private.
+Each profile lives in `profiles/<profile-id>/` and stores its transactions, categories, and
+pending journal in `moneyflow.db`. Credential and session files live alongside it in
+`providers/`. The SQLite database is not application-encrypted, so keep your data directory and
+backups on encrypted, private storage. Each [provider guide](../index.md#common-tasks) notes
+which credential files are password-encrypted and which session files are owner-private only.
 
-## Where can I inspect past edits?
+## Rename a profile
 
-Each profile keeps `audit.jsonl` beside `moneyflow.db`. It records local
-commits and provider writes, including transaction IDs, dates, before values, requested
-changes, and provider responses. Each line is a JSON object. The file remains after pending
-changes and completed write batches are cleared.
+Profiles created from the command line take their provider's name (such as `Monarch` or
+`YNAB`), numbering collisions as `Monarch 2`, `Monarch 3`, and so on. Rename any profile in place:
 
-Records distinguish a planned change or attempted request from a provider acknowledgment
-and a completed local commit. An attempt without an acknowledgment has an unknown outcome;
-it is not evidence that the provider rejected the edit. Missing completion records can also
-mean the process stopped before it recorded local completion. Do not use either case as a
-reason to resend a write blindly.
+```bash
+moneyflow profile rename --profile Monarch --name "Example Budget"
+```
+
+Renaming keeps the profile's ID, data, and credentials intact. The new name cannot match
+another profile (though changing capitalization of the same profile's name is allowed). Running
+`moneyflow web` and `moneyflow mcp` processes using that profile keep working. If another
+process is modifying the catalog or holding the profile exclusively (such as during an import,
+export, or recovery), rename fails as busy; retry once that operation finishes.
+
+## Inspect past edits
+
+Each profile maintains an append-only `audit.jsonl` beside `moneyflow.db` (one JSON object per
+line). It records local commits and provider writes with transaction IDs, dates, before values,
+requested changes, and provider responses, and stays intact after pending edits and completed
+write batches clear.
+
+Audit entries separate intent and attempt records from provider acknowledgments and local
+completion markers. An attempt without an acknowledgment has an unknown outcome and does not
+mean the provider rejected the edit; a missing completion marker can mean the process stopped
+before writing the final audit line. Never resend a write blindly based on either state.
 
 | Event | Meaning |
 | --- | --- |
-| `provider_planned` / `provider_attempt` | Before values and requested changes, saved before dispatch |
-| `provider_response` | Returned fields or an error classification; the response may still fail validation |
-| `provider_acknowledged` | A response accepted by Moneyflow |
-| `provider_read_observed` / `provider_read_confirmed` | A targeted recovery read found the requested values, followed by acceptance |
-| `provider_read_retry_authorized` | A targeted recovery read found the previous values, permitting a retry |
-| `provider_read_unresolved` | A targeted recovery read did not resolve the uncertain update |
-| `provider_noop_intent` / `provider_noop_committed` | A net-zero set of edits cleared without provider work, followed by confirmation it was saved |
-| `provider_finalize_intent` / `provider_finalized` | The completed batch about to be saved in the local database, followed by confirmation it was saved |
-| `provider_reconcile_intent` / `provider_reconciled` | Provider data used for recovery, followed by confirmation it was saved |
-| `local_commit_intent` / `local_committed` | Before/requested local edits, followed by confirmation they were saved |
+| `provider_planned` / `provider_attempt` | Before values and requested changes, written before sending |
+| `provider_response` | Returned fields or error class (response may still fail validation) |
+| `provider_acknowledged` | Provider response accepted by Moneyflow |
+| `provider_read_observed` / `provider_read_confirmed` | Targeted recovery read found the requested values and confirmed the update |
+| `provider_read_retry_authorized` | Targeted recovery read found the previous values, allowing a retry |
+| `provider_read_unresolved` | Targeted recovery read could not resolve the uncertain update |
+| `provider_noop_intent` / `provider_noop_committed` | Net-zero edit set cleared without provider calls, then confirmed saved |
+| `provider_finalize_intent` / `provider_finalized` | Completed batch about to fold into SQLite, then confirmed saved |
+| `provider_reconcile_intent` / `provider_reconciled` | Provider data loaded for recovery, then confirmed saved |
+| `local_commit_intent` / `local_committed` | Local commit intent, then confirmed saved |
 
-The log contains financial labels and identifiers, is not encrypted, and uses
-owner-only file permissions. Keep it with your private backups; do not attach it to a public
-issue without removing personal data. Credentials and raw provider response bodies are not
-written to it.
+`audit.jsonl` has owner-only permissions, contains unencrypted financial labels and IDs, and
+never contains credentials or raw HTTP response bodies. Keep it private and never attach it to
+a public issue without stripping personal details. Inspect it with
+`jq . /path/to/profile/audit.jsonl`. If Moneyflow cannot write audit records, it stops before
+sending further provider writes.
 
-For example, inspect a profile's log with `jq . /path/to/profile/audit.jsonl`.
-Moneyflow stops before sending further writes if it cannot save their audit records.
+## When data refreshes
 
-## When does data refresh?
+Press `r` or click **Refresh** in the browser sidebar (or **Import Amazon orders** for Amazon).
+Bank CSV profiles refresh only when you re-run `moneyflow provider import institution`.
 
-Press `r` in the TUI or the browser, or choose **Refresh** in the browser sidebar. Amazon asks for
-files; in the browser, use **Import Amazon orders**. Network providers start a refresh. Bank CSV
-profiles do not refresh; rerun `moneyflow provider import institution` instead.
+- **Monarch:** `r` downloads the last 90 days unless complete history is due; `R` downloads
+  complete history. See [Monarch refresh](../guide/monarch.md#refresh-data).
+- **YNAB and SimpleFIN:** every refresh reads the provider's full update scope (complete budget
+  for YNAB; 14-day overlapping additive feed for SimpleFIN). See [YNAB](../guide/ynab.md) and
+  [SimpleFIN](../guide/simplefin.md#refresh-timing).
+- **Committing edits:** never triggers a refresh; accepted edits update local rows directly.
+- **Automatic schedule:** `moneyflow web` schedules due Monarch, YNAB, and SimpleFIN refreshes
+  while open. MCP refreshes only when a client calls `refresh_data`.
+- **Recovery:** **Stop and reconcile** reloads provider truth after an interrupted write.
 
-For Monarch, `r` downloads the last 90 days unless complete history is due, and `R` downloads
-complete history; see [Monarch refresh](../guide/monarch.md#refresh-data). YNAB and SimpleFIN
-read complete data on every refresh. Saving edits does not trigger a refresh. Successful edits
-update saved transactions without invalidating the rest of the cache.
-
-The TUI and the browser schedule eligible Monarch, YNAB, and SimpleFIN refreshes while running.
-MCP refresh is always explicit. Recovering an interrupted write with **Stop and reconcile**
-also reloads provider data.
-
-See [Monarch](../guide/monarch.md#refresh-data),
-[YNAB](../guide/ynab.md), and
-[SimpleFIN](../guide/simplefin.md#refresh-timing) for provider-specific behavior.
-Do not treat a local date filter as a restriction on remote fetches.
+Local date filters in the browser never restrict what a provider refresh downloads.
 
 ## Back up a profile
 
 1. Stop all Moneyflow processes using the profile.
-2. Copy the complete profile directory to a protected backup location.
-3. Keep any `moneyflow.db-wal` and `moneyflow.db-shm` files with the database if present.
-4. Protect the backup as credentials and financial data, not just a transaction export.
+2. Copy the entire profile directory (`profiles/<profile-id>/`) to protected backup storage.
+3. Include `moneyflow.db-wal` and `moneyflow.db-shm` alongside `moneyflow.db` if they exist.
+4. Protect the backup as both financial data and credentials.
 
-Do not copy only a live database file. Do not delete data to fix an authentication problem. If
-Moneyflow cannot open a profile's database format, see
-[troubleshooting](../reference/troubleshooting.md#the-profile-schema-is-incompatible).
+Never copy a live database file while Moneyflow is running, and never delete profile files to
+fix a sign-in issue. If a new release cannot open an older database format, see
+[The profile schema is incompatible](../reference/troubleshooting.md#the-profile-schema-is-incompatible).

@@ -7,7 +7,7 @@ function key(name: string, init: KeyboardEventInit = {}): KeyboardEvent {
 }
 
 describe('table cursor keys', () => {
-  it('reads the TUI cursor keys', () => {
+  it('reads the cursor keys', () => {
     const moves = [
       ['ArrowUp', 'up'],
       ['k', 'up'],

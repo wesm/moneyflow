@@ -1,51 +1,46 @@
 # Monarch Money
 
-Connect a Monarch household to review its transactions in the browser, the terminal, or an MCP
-client. Moneyflow imports posted transactions; bank-pending rows stay out of the local profile.
-Reviewed edits to merchants, categories, report visibility, and deletions are written back to
-Monarch when you commit them.
+Connect a Monarch Money household to review posted transactions in the browser or through an
+MCP client. Bank-pending rows stay out of your profile. Reviewed edits to merchants,
+categories, report visibility, and deletions write back to Monarch when you commit.
 
-## What writes back to Monarch?
+## What writes back to Monarch
 
 | Change | On commit |
 | --- | --- |
 | Merchant name | Written to Monarch |
-| Category, chosen from existing Monarch categories | Written to Monarch |
+| Category (existing Monarch category) | Written to Monarch |
 | Hide or show in reports | Written to Monarch |
 | Transaction deletion | Written to Monarch |
-| Create, rename, move, merge, or delete a category or group | Not available; manage them in Monarch |
+| Create, rename, move, merge, or delete categories or groups | Not supported; manage these in Monarch |
 
-Edits use the ordinary [review and commit workflow](editing.md#review-and-commit): press `w`,
-or select **Review** on the browser's pending-edits card, check the changes, then press Enter.
-A commit prepares a durable batch and records each remote result as it arrives. After a
-failure, check the write status before doing anything else; do not repeat edits blindly.
-[Recover an interrupted provider write](editing.md#recover-an-interrupted-provider-write)
-explains the recovery actions.
+Edits follow the standard [review and commit workflow](editing.md#review-and-commit): press `w`
+(or click **Review**), check the preview, and press Enter. Moneyflow creates a durable write
+batch and records each provider response as it arrives. After any failure, inspect write status
+before retrying; see
+[Recover an interrupted provider write](editing.md#recover-an-interrupted-provider-write).
 
 ## Connect a profile
 
-You need your Monarch email and password, and the authenticator setup key: the Base32 text
-behind the QR code in Monarch Settings > Security. It is not a current six-digit code; Moneyflow
-generates the verification codes from it. Your password manager may hold it. If you only
-scanned the QR code, set up the authenticator again in Monarch and save the key it shows.
-Moneyflow cannot connect a Monarch account that does not sign in with an authenticator app.
+You need your Monarch email, password, and authenticator setup key (the Base32 secret behind
+the QR code in Monarch **Settings > Security**). This is the permanent setup key, not a
+six-digit code: Moneyflow generates verification codes from it. If you only scanned the QR code
+without saving the key, re-enable authenticator 2FA in Monarch and save the key in your
+password manager. Moneyflow requires authenticator-based sign-in for Monarch.
 
-The browser and the terminal use the same steps:
-
-1. Run `moneyflow web` or `moneyflow tui`.
-2. Choose **Add profile** (`a`), then **Monarch Money** (`m`).
+1. Run `moneyflow web`.
+2. Click **Add profile** (or press `a`), then choose **Monarch Money** (or press `m`).
 3. Enter a profile name.
-4. Choose the three-letter currency, such as `USD`. Monarch does not report one, and you cannot
-   change it after setup.
+4. Pick the three-letter currency (such as `USD`). Monarch does not report a currency, and you
+   cannot change it after setup.
 5. Enter your Monarch email, password, and authenticator setup key.
-6. Create and confirm a Moneyflow account password. It encrypts the local credential vault.
-7. Wait for authentication and the first import to finish.
+6. Create and confirm a Moneyflow account password to encrypt the local credential vault.
+7. Wait for sign-in and the initial import to complete.
 
-Secret fields show masked typing feedback. Keep the authenticator secret in your password
-manager, and never include it in a bug report.
+Secret fields mask your input. Never include your authenticator secret in a bug report.
 
-To add another household, choose **Add profile** again. A connected profile stays bound to its
-household and its money settings; it cannot silently switch to another provider identity.
+To connect a second household, choose **Add profile** again. Each profile stays bound to its
+household and currency settings and cannot silently switch to a different household.
 
 ### Connect from the command line
 
@@ -54,146 +49,127 @@ moneyflow provider connect monarch --currency USD
 moneyflow provider connect monarch --profile "Example Profile"
 ```
 
-The command prompts for credentials and the account password. In an empty data folder
-(`~/.moneyflow`, or the folder `MONEYFLOW_HOME` names), it creates a profile named
-**Monarch**. Otherwise `--profile` selects an existing profile by name or ID; it does not
-create one. Without `--profile`, the command uses the only profile when exactly one exists.
-Rename a profile at any time; its ID, data, and credentials stay:
+The command prompts interactively for credentials and your Moneyflow account password. In an
+empty data folder (`~/.moneyflow` or `MONEYFLOW_HOME`), it creates a profile named **Monarch**.
+Otherwise `--profile` selects an existing profile by name or ID (it does not create a named
+profile). Without `--profile`, it uses the sole profile when only one exists. To rename the
+profile later (keeping its ID, data, and credentials):
 
 ```bash
 moneyflow profile rename --profile Monarch --name "Example Household"
 ```
 
-For a smaller first import, add `--mtd`. It loads transactions from the first day of the
-current month and requires a pristine profile. It is not an ongoing date filter: because a
-month-to-date import is not a full refresh, the first [scheduled refresh](#refresh-data)
-after it downloads complete history.
+Add `--mtd` on a pristine profile to import only from the first day of the current month for a
+faster start. Because a month-to-date import is not a complete refresh, the first scheduled
+refresh afterward downloads your full history.
 
-## Where are credentials stored?
+## Where credentials are stored
 
-| File in the profile folder | Contents | Protection |
+| File inside the profile folder | Contents | Protection |
 | --- | --- | --- |
-| `providers/monarch/credentials.enc` | Login credentials and authenticator secret | Encrypted with your account password (Argon2id, AES-256-GCM) |
-| `providers/monarch/session.json` | Session material | Owner-only permissions; not password-encrypted |
+| `providers/monarch/credentials.enc` | Monarch login credentials and authenticator secret | Encrypted with your Moneyflow account password (Argon2id, AES-256-GCM) |
+| `providers/monarch/session.json` | Monarch session token | Owner-only file permissions; not password-encrypted |
 
-Generated verification codes are never saved. While the saved session is valid, Moneyflow
-reopens the profile without asking for the account password. When the session expires,
-reconnect through setup and unlock the saved credentials. The SQLite database is not
-application-encrypted; see [storage](../config/caching.md).
+Generated six-digit codes are never written to disk. While the saved session stays valid,
+Moneyflow opens the profile without asking for your account password. When the session expires,
+reconnect through setup and unlock your saved credentials. The SQLite database itself is not
+application-encrypted; see [Profiles, storage, and refresh](../config/caching.md).
 
 ## Refresh data
 
-| Kind | What it downloads |
+| Refresh type | What it downloads |
 | --- | --- |
 | Recent refresh | Transactions dated in the last 90 days, ending today |
-| Full refresh | Complete history |
+| Full refresh | Complete transaction history |
 
-Press `r` in the browser or the terminal, or select **Refresh** in the browser's sidebar, to run
-a refresh. It is a recent refresh, unless the profile has no earlier refresh, the last full
-refresh was 30 or more days ago, or Moneyflow has no record of one. Then it runs a full refresh.
-The background schedule uses the same rule.
+Press `r` or click **Refresh** in the sidebar to run a refresh. Moneyflow runs a recent refresh
+unless the profile has no prior refresh, the last full refresh was 30 or more days ago, or
+Moneyflow has no record of one (in which case it runs a full refresh). Scheduled refreshes use
+the same rule.
 
-To run a full refresh at any time:
+To force a full refresh at any time:
 
-- Press `R` (Shift+R) in the browser or the terminal. The browser's help (`?`) lists it, and
-  the tooltip on the sidebar's refresh button names it.
-- In the browser, select **Retry** after a failed full refresh.
-- Through MCP, call `refresh_data` with `complete_history: true`.
+- Press `R` (Shift+R) in the browser (also shown in `?` help and the **Refresh** button tooltip).
+- Click **Retry** after a failed full refresh.
+- Call MCP `refresh_data` with `complete_history: true`.
 
-The terminal status line and the browser's [refresh dialog](web.md#refresh-provider-data)
-name the kind that is running. Saving edits does not start a refresh; successful edits update
-the local copy directly.
+Committing edits does not start a refresh; accepted edits update your local profile directly.
 
-### Background refresh
+### Automatic refresh schedule
 
-While `moneyflow tui` or `moneyflow web` stays open, Moneyflow refreshes Monarch on a
-schedule, as the Python app (v0.11.1) did:
+While `moneyflow web` stays open, Moneyflow checks once on profile open and every minute
+thereafter:
 
-- A recent refresh when the last refresh is 6 or more hours old.
-- A full refresh instead when the last full refresh was 30 or more days ago, or Moneyflow has
-  no record of one.
+- Runs a recent refresh when the last refresh is 6 or more hours old.
+- Runs a full refresh when the last full refresh is 30 or more days old (or unknown).
 
-Moneyflow checks when you open the profile and once a minute after that. The browser opens the
-refresh dialog for a background refresh too. It shows a banner while the data predates a
-refresh that did not finish.
+The browser opens the [refresh dialog](web.md#refresh-provider-data) during scheduled refreshes
+too, and shows a stale-data banner if a refresh fails or stops early.
 
-Background refresh does not run when:
+Automatic refresh pauses when:
 
-- The profile's first import has not finished.
-- A failed attempt is waiting for its retry time. A refresh that stops early, because its
-  request was canceled or reached the browser's 30-minute limit, counts as failed: provider
-  status reports `provider_unavailable`, and background refresh waits five minutes.
-- The failure needs action, such as reconnecting or reviewing removals. Press `r` after acting.
+- The initial import has not finished.
+- A failed or canceled attempt (including hitting the browser's 30-minute limit) is waiting for
+  its retry window (`provider_unavailable` waits 5 minutes).
+- User action is needed, such as reconnecting or confirming removals. Press `r` after acting.
 
-MCP never refreshes on a schedule. Its `refresh_data` tool reads the same data as `r`, or
-complete history with `complete_history: true`.
+MCP never runs scheduled refreshes.
 
-### Progress
+### Refresh progress
 
-A refresh reads visible transactions, then hidden ones, and then reads both again to confirm
-that nothing changed during the first read. The count runs across visible and hidden
-transactions, and the percentage covers both reads and never moves backward. In the terminal
-status line, a full refresh reads like this:
+A refresh downloads visible transactions, then hidden transactions, and then verifies both
+partitions to make sure nothing shifted during the first read. The refresh dialog shows running
+counts such as `Fetched 7,000 transactions` followed by
+`Verifying 12,000 of 31,808 transactions`, and the progress percentage never moves backward.
 
-```text
-Refreshing complete provider history: 31,808 transactions fetched (50%).
-Refreshing complete provider history: verifying 12,000 of 31,808 transactions (69%).
-```
+### What a recent refresh leaves untouched
 
-The browser's [refresh dialog](web.md#refresh-provider-data) shows the same counts.
+A recent refresh replaces only transactions dated within its 90-day window:
 
-### What a recent refresh leaves alone
+- Older transactions, pending edits on them, and the accounts, merchants, and categories they
+  reference remain untouched.
+- Deletion review counts only transactions inside the 90-day window.
+- Changes or deletions made in Monarch before the 90-day window appear on the next full refresh
+  (at least every 30 days, or on demand with `R`).
+- If Monarch moves a transaction's date from inside the 90-day window to an earlier date, the
+  recent refresh treats it as removed and drops pending edits on it. The next full refresh
+  restores the transaction, but not those discarded pending edits.
 
-A recent refresh replaces only the transactions dated inside its 90-day window:
+### Full-refresh tracking file
 
-- Older transactions, the pending edits that target them, and the accounts, merchants, and
-  categories they use stay as they are.
-- Removal review counts only transactions inside the window.
-- A recent refresh cannot see that Monarch deleted an older transaction, or changed one dated
-  before the window. The next full refresh, which runs at least every 30 days, removes or
-  updates it.
-- A transaction whose date Monarch moves from inside the window to an earlier date looks
-  deleted until the next full refresh restores it. The recent refresh discards pending edits
-  on that transaction, and the full refresh restores the transaction but not those edits.
-
-### The refresh record
-
-Moneyflow records the time of the last full refresh in `provider-refresh.json`, beside
-`moneyflow.db` in the profile folder. This advisory scheduling file is not part of the database
-or the JSONL export. If it is missing or unreadable, the next scheduled refresh is a full
-refresh. If Moneyflow cannot write it after a full refresh, the refresh still saves, and this
-warning appears:
+Moneyflow records the last full-refresh timestamp in `provider-refresh.json` beside
+`moneyflow.db`. This advisory file is excluded from the SQLite schema and JSONL transfers. If
+it is missing or unreadable, the next check runs a full refresh. If Moneyflow cannot write it
+after a full refresh, the imported data still saves and Moneyflow shows:
 
 ```text
 Refresh saved, but Moneyflow could not record it as a full refresh in provider-refresh.json. The next check will download complete history again.
 ```
 
-It appears in the terminal status line, beside **Refresh** in the browser, and in the
-`warning` field of the MCP `get_refresh_status` result.
+This warning appears beside **Refresh** in the browser and in MCP `get_refresh_status`
+(`warning` field).
 
 ## Limitations
 
-- Pending bank activity is not imported.
-- Moneyflow does not manage Monarch's categories or category groups.
-- An active provider-write batch must finish or be reconciled before another refresh starts.
-  Refresh and local editing share the same profile state.
-- Large or destructive provider changes can require explicit review before Moneyflow installs
-  them.
+- Bank-pending transactions are not imported.
+- Categories and groups must be managed in Monarch.
+- An unfinished provider write batch blocks refreshing until it finishes or is reconciled.
+- Large or suspicious removals require explicit confirmation before installing.
 
 ## Troubleshooting
 
-- **Authentication fails:** cached browsing and pending edits stay available. Reconnect through
-  setup when you are ready.
-- **An import or write needs attention:** use the recovery action Moneyflow shows, and keep the
-  profile until you have reconciled it with Monarch.
-- **Moneyflow refuses the data folder:** it holds Python app files. See
-  [moving Python data](../getting-started/transition.md#move-python-data-out-of-moneyflow).
+- **Sign-in expired or failed:** cached browsing and pending edits stay available. Reconnect
+  when ready.
+- **Interrupted write:** follow the action shown in write status and keep your profile until
+  reconciled with Monarch.
+- **Data directory refused:** it contains Python Moneyflow files. See
+  [Move Python data out of `~/.moneyflow`](../getting-started/transition.md#move-python-data-out-of-moneyflow).
 
-To remove the local session without touching imported transactions:
+Remove the local Monarch session without deleting your imported transactions:
 
 ```bash
 moneyflow provider disconnect monarch --profile "Example Profile"
 ```
 
-Reconnect to resume provider access. Do not delete the whole Moneyflow folder to reset
-credentials.
+Reconnect whenever you want to sync again. Never delete the whole Moneyflow folder just to
+reset credentials.

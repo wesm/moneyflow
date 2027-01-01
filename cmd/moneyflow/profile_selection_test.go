@@ -13,7 +13,6 @@ import (
 
 // profileFlagCommands are the commands whose --profile must name an existing profile.
 var profileFlagCommands = map[string][]string{
-	"tui":                {"tui"},
 	"web":                {"web", "--open=false"},
 	"mcp":                {"mcp"},
 	"profile export":     {"profile", "export", "--output", "exported.jsonl"},

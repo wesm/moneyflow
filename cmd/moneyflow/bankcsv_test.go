@@ -29,7 +29,7 @@ func TestCSVCommandCreatesAndReimportsProfile(t *testing.T) {
 	output, err := runCSVCommand(t, "institution", "chase_credit", source, "--profile", "Bank exports")
 	require.NoError(t, err)
 	assert.Contains(t, output, "Inserted 1")
-	assert.Contains(t, output, "moneyflow tui --profile")
+	assert.Contains(t, output, "moneyflow web --profile")
 	output, err = runCSVCommand(t, "institution", "chase_credit", source, "--profile", "Bank exports")
 	require.NoError(t, err)
 	assert.Contains(t, output, "1 unchanged")

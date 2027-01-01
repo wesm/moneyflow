@@ -205,7 +205,7 @@ func TestUndoCreationKeepsCommittedViewAndRemovesPendingCategoryChoice(t *testin
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "category_a", detailTransactionByID(t, created.Projection.DetailRows, "transaction_a").Category.ID)
-	catalog, err := service.EditorCatalog()
+	catalog, err := service.EditorCatalogAt(t.Context(), service.Revision())
 	require.NoError(t, err)
 	choice := app.EditorChoice{
 		ID: "category_new", Label: "New Category", ParentID: "group_a", InUse: true,
@@ -219,7 +219,7 @@ func TestUndoCreationKeepsCommittedViewAndRemovesPendingCategoryChoice(t *testin
 	assert.Equal(t, uint64(7), undone.Revision)
 	assert.Equal(t, detailViewState(), undone.State)
 	assert.Equal(t, "category_a", detailTransactionByID(t, undone.Projection.DetailRows, "transaction_a").Category.ID)
-	catalog, err = service.EditorCatalog()
+	catalog, err = service.EditorCatalogAt(t.Context(), service.Revision())
 	require.NoError(t, err)
 	for _, category := range catalog.Categories {
 		assert.NotEqual(t, choice.ID, category.ID, "undo removes the pending category")

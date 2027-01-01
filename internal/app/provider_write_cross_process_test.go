@@ -86,16 +86,16 @@ func TestRefreshAndWritePreparationCannotCrossFold(t *testing.T) {
 	require.NoError(t, <-refreshDone)
 }
 
-func TestWriteLeaseHandsOffBetweenTUIAndWeb(t *testing.T) {
+func TestWriteLeaseHandsOffBetweenCLIAndWeb(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	paths, err := home.ResolveRoot(t.TempDir()+"/profile", nil, "")
 	require.NoError(t, err)
-	tuiHandle, err := sqlite.Open(ctx, paths, sqlite.DefaultOptions)
+	cliHandle, err := sqlite.Open(ctx, paths, sqlite.DefaultOptions)
 	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, tuiHandle.Close()) })
-	tuiService, err := app.NewProfileService(ctx, tuiHandle)
+	t.Cleanup(func() { require.NoError(t, cliHandle.Close()) })
+	cliService, err := app.NewProfileService(ctx, cliHandle)
 	require.NoError(t, err)
 	now := time.Date(2026, time.August, 18, 23, 15, 0, 0, time.UTC)
 	reader := &fakeProviderSource{
@@ -104,30 +104,30 @@ func TestWriteLeaseHandsOffBetweenTUIAndWeb(t *testing.T) {
 	}
 	writer := &scriptedProviderWriter{identity: reader.identity}
 	source := &writeProviderSource{fakeProviderSource: reader, writer: writer}
-	configureProviderRefreshService(t, tuiService, source, now, "tui-process")
-	_, err = tuiService.RefreshProvider(ctx, app.ProviderRefreshRequest{
+	configureProviderRefreshService(t, cliService, source, now, "cli-process")
+	_, err = cliService.RefreshProvider(ctx, app.ProviderRefreshRequest{
 		Manual: true, State: app.DefaultViewState(), Selection: app.EmptySelection(),
 	})
 	require.NoError(t, err)
-	loaded, err := tuiHandle.Load(ctx)
+	loaded, err := cliHandle.Load(ctx)
 	require.NoError(t, err)
 	target := loaded.Committed.Transactions[0]
-	revision, err := tuiHandle.Append(ctx, loaded.Revision, domain.Operation{
+	revision, err := cliHandle.Append(ctx, loaded.Revision, domain.Operation{
 		ID: "operation-handoff", Type: domain.OperationTransactionHide, PayloadVersion: 1,
 		CreatedRevision: loaded.Revision, CreatedAt: now, Targets: []domain.EntityID{target.ID},
 		HideToggle: &domain.HideTogglePayload{},
 	})
 	require.NoError(t, err)
-	_, err = tuiService.Refresh(ctx)
+	_, err = cliService.Refresh(ctx)
 	require.NoError(t, err)
-	prepared, err := tuiService.Commit(ctx, app.CommitRequest{
+	prepared, err := cliService.Commit(ctx, app.CommitRequest{
 		ExpectedRevision: revision, ReviewedRevision: revision,
 		State: app.DefaultViewState(), Selection: app.EmptySelection(),
 	})
 	require.NoError(t, err)
 	require.NotNil(t, prepared.ProviderWrite)
-	require.NoError(t, tuiHandle.ReleaseProviderOperationLease(
-		ctx, "tui-process", store.ProviderOperationWrite,
+	require.NoError(t, cliHandle.ReleaseProviderOperationLease(
+		ctx, "cli-process", store.ProviderOperationWrite,
 	))
 
 	webHandle, err := sqlite.Open(ctx, paths, sqlite.DefaultOptions)

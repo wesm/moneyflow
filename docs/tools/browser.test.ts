@@ -50,18 +50,6 @@ test("homepage captures open at full size and restore keyboard focus", async () 
     await capture.click();
     await page.getByRole("button", { name: "Close screenshot" }).click();
     expect(await dialog.isVisible()).toBe(false);
-    const terminal = page.locator('a[data-lightbox][href$=".svg"]').first();
-    await terminal.click();
-    expect(await dialog.locator("img").getAttribute("src")).toBe(
-      await terminal.getAttribute("href"),
-    );
-    await dialog
-      .locator("img")
-      .evaluate((image: HTMLImageElement) => image.decode());
-    await page.keyboard.press("Escape");
-    expect(
-      await terminal.evaluate((link) => link === document.activeElement),
-    ).toBe(true);
   } finally {
     await page.close();
   }

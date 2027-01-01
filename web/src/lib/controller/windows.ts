@@ -80,7 +80,7 @@ export function preserveCursor(
 }
 
 /**
- * Whether a transition starts the cursor on the first row, as the TUI does. Every transition
+ * Whether a transition starts the cursor on the first row. Every transition
  * that shows other rows does: a period change, a drill, a grouping, a search, or a filter. A sort
  * or a selection lays out the same rows, so the cursor stays on its row. Back returns to the row
  * its history entry saved.

@@ -50,7 +50,7 @@ func TestProviderWriteRunFailureDoesNotFollowABatchAnotherProcessResumed(t *test
 
 	resumedAt := now.Add(2 * time.Minute)
 	_, acquired, err := profileHandle.AcquireProviderOperationLease(ctx, store.ProviderOperationLease{
-		OwnerID: "instance-other", Renderer: "tui", Kind: store.ProviderOperationWrite,
+		OwnerID: "instance-other", Renderer: "cli", Kind: store.ProviderOperationWrite,
 		ExpiresAt: resumedAt.Add(time.Minute),
 	}, resumedAt)
 	require.NoError(t, err)
@@ -71,7 +71,7 @@ func TestProviderWriteRunFailureIsNotRecordedAgainstATakeover(t *testing.T) {
 	takeover := func(profile store.Profile) {
 		takenAt := time.Date(2026, time.August, 18, 20, 30, 0, 0, time.UTC)
 		_, acquired, err := profile.AcquireProviderOperationLease(ctx, store.ProviderOperationLease{
-			OwnerID: "instance-other", Renderer: "tui", Kind: store.ProviderOperationWrite,
+			OwnerID: "instance-other", Renderer: "cli", Kind: store.ProviderOperationWrite,
 			ExpiresAt: takenAt.Add(time.Minute),
 		}, takenAt)
 		assert.NoError(t, err)

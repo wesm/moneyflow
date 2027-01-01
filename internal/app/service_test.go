@@ -61,7 +61,7 @@ func TestServiceDecoratesSelectionsWithoutMutatingAnalytics(t *testing.T) {
 
 	session := NewSession()
 	session.ShowAllDetail()
-	session.ToggleTransactionSelection("txn-1")
+	session.SelectedTransactionIDs["txn-1"] = struct{}{}
 	result, err := service.Query(session)
 	require.NoError(t, err)
 	require.Len(t, result.DetailRows, 1)
@@ -71,7 +71,7 @@ func TestServiceDecoratesSelectionsWithoutMutatingAnalytics(t *testing.T) {
 	base, err := service.Query(session)
 	require.NoError(t, err)
 	require.Len(t, base.AggregateRows, 1)
-	session.ToggleAggregateSelection(AggregateIdentity(base.AggregateRows[0]))
+	session.SelectedAggregateKeys[AggregateIdentity(base.AggregateRows[0])] = struct{}{}
 	result, err = service.Query(session)
 	require.NoError(t, err)
 	assert.True(t, result.AggregateRows[0].Flags.Selected)
@@ -93,7 +93,7 @@ func TestServiceAggregateSelectionUsesMoneyPartitionIdentity(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, result.AggregateRows, 2)
 
-	session.ToggleAggregateSelection(AggregateIdentity(result.AggregateRows[0]))
+	session.SelectedAggregateKeys[AggregateIdentity(result.AggregateRows[0])] = struct{}{}
 	selected, err := service.Query(session)
 	require.NoError(t, err)
 	assert.NotEqual(t, selected.AggregateRows[0].Flags.Selected, selected.AggregateRows[1].Flags.Selected)

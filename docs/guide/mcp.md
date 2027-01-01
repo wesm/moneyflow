@@ -1,26 +1,26 @@
 # MCP server
 
-`moneyflow mcp` lets an AI assistant such as Claude work with one of your profiles through the
-Model Context Protocol (MCP). The assistant can search and summarize transactions, read chart
-data, and export. If you allow writes, it can also preview and stage edits, and commit the
-revision you reviewed. It uses the same exact money, pending edits, and provider writes as the
-browser and the terminal.
+`moneyflow mcp` exposes one saved profile to an AI assistant such as Claude through the Model
+Context Protocol (MCP). The assistant can search transactions, read spending summaries and
+chart insights, and export committed data. With `--allow-write`, it can also preview, stage,
+undo, redo, and commit reviewed edits using the same exact money, pending journal, and durable
+provider writer as the browser app.
 
-The server is read-only unless you pass `--allow-write`. It never refreshes providers on a
-schedule, and it doesn't resume an unfinished provider write just because it started.
-[Use Moneyflow with an agent](agents.md) covers the rules an assistant must follow.
-[Install Moneyflow](../getting-started/installation.md) and
-[create a profile](../getting-started/quickstart.md#add-your-data) first.
+The server is read-only by default. It never refreshes providers on a schedule and never
+resumes an unfinished provider write automatically at startup. Read
+[Use Moneyflow with an agent](agents.md) for safety rules, and
+[install Moneyflow](../getting-started/installation.md) and
+[create a profile](../getting-started/quickstart.md#add-your-own-data) first.
 
-## Connect a client
+## Connect an MCP client
 
-Select a profile by its exact display name or opaque profile ID:
+Select one profile by its exact display name or profile ID:
 
 ```bash
 moneyflow mcp --profile PROFILE_NAME_OR_ID
 ```
 
-A typical MCP client configuration uses the standard input/output (stdio) transport:
+For clients using the default standard input/output (stdio) transport:
 
 ```json
 {
@@ -33,181 +33,171 @@ A typical MCP client configuration uses the standard input/output (stdio) transp
 }
 ```
 
-Moneyflow writes protocol frames only to standard output. Counts-only diagnostics go to
-standard error and never contain transaction labels, notes, search text, provider
-identifiers, or tokens.
+Moneyflow writes MCP frames to standard output and counts-only diagnostics to standard error.
+Diagnostics never include merchant names, notes, search text, provider IDs, or tokens.
 
-### Unlocking YNAB
+### Unlock YNAB
 
-YNAB opens offline by default. Add `--unlock` to unlock its existing credential vault for this
-MCP process. The masked prompt asks for the **Moneyflow vault password**, not the YNAB personal
-access token, and uses the controlling terminal, never MCP stdin/stdout. Unlocking does not
-enable edit tools, fetch data, or resume a pending batch. Add `--allow-write` separately for
-staged edits and commits.
+YNAB profiles open offline by default. Pass `--unlock` to unlock the profile's encrypted vault
+for that MCP process. The masked prompt asks for your **Moneyflow vault password** (not your
+YNAB personal access token) on the controlling terminal, never through MCP stdin/stdout.
+Unlocking does not enable write tools, fetch data, or resume a pending write batch; add
+`--allow-write` separately to allow staged edits and commits.
 
-GUI-launched stdio clients often have no controlling terminal. Start the HTTP server yourself
-in a terminal, then connect the client to its [authenticated endpoint](#authenticated-http):
+GUI-launched stdio clients usually have no controlling terminal. Start the HTTP server in a
+terminal instead and connect your client to the [authenticated HTTP endpoint](#authenticated-http):
 
 ```bash
 moneyflow mcp --profile PROFILE_NAME_OR_ID --unlock --allow-write --transport streamable-http
 ```
 
-No password belongs in the client configuration or tool arguments. Restarting the server or
-replacing its vault needs another explicit unlock. `--unlock` is not an onboarding wizard:
-connect an unbound profile with `moneyflow provider connect ynab` first. A missing vault, an
-incorrect password, or a mismatched plan binding stops startup.
+Never put passwords in client config files or tool arguments. Restarting the server or
+replacing the vault requires another explicit unlock. `--unlock` does not connect a new YNAB
+profile; run `moneyflow provider connect ynab` first. A missing vault, wrong password, or
+mismatched plan binding stops startup.
 
 ## Read and write access
 
-The default server registers the read tools below, the [export tools](#server-side-export),
-and five resources. Results use exact decimal strings plus signed integer minor units; they
-never expose floating-point money.
+Without `--allow-write`, Moneyflow registers 18 tools (the read tools below plus the two
+[export tools](#server-side-export)) and five resources. All money values return exact decimal
+strings and signed integer minor units, never floating point.
 
-Every tool also takes an optional `profile` argument. It accepts only the ID of the profile
-the server opened; any other value fails with `profile_not_found`.
+Every tool accepts an optional `profile` argument. On a standalone MCP server, it accepts only
+the opened profile's ID; any other value returns `profile_not_found`.
 
 ### Read tools
 
 | Tool | Purpose |
 | --- | --- |
-| `search_transactions` | Search effective transactions with literal text matching across merchant, category, notes, and `original_statement`. |
-| `get_transactions` | Return a filtered effective transaction window. |
+| `search_transactions` | Search effective transactions with case-insensitive literal text across merchant, category, notes, and `original_statement`. |
+| `get_transactions` | Return a filtered window of effective transactions. |
 | `get_spending_summary` | Summarize effective expenses by category or merchant. |
-| `get_insights` | Return chart data for one view; see [chart insights](#chart-insights). |
+| `get_insights` | Return chart data for one view; see [Chart insights](#chart-insights). |
 | `get_categories` | List active category groups and categories. |
 | `get_merchants` | List active merchants and exact totals, optionally filtered by case-insensitive `query` and/or exact `merchant_id` (both must match when combined). |
 | `get_account_info` | Return credential-blind local profile information. |
 | `get_uncategorized_transactions` | Return effective uncategorized transactions (including provider uncategorized categories and hidden rows), optionally filtered by inclusive `start_date`, `end_date`, and `merchant`. |
-| `find_duplicates` | Group likely duplicate committed transactions; see [duplicates](#find-duplicates). |
+| `find_duplicates` | Group likely duplicate committed transactions; see [Find duplicates](#find-duplicates). |
 | `get_amazon_order_details` | Return effective details and bounded Amazon enrichment for one transaction. |
 | `get_transaction_details` | Return effective details for one transaction. |
 | `review_changes` | Return bounded active and redo journal summaries. |
-| `get_commit_status` | Return the durable provider-write status without provider I/O. |
-| `refresh_data` | Start one explicit provider refresh when available; see [refresh](#refresh-provider-data). |
+| `get_commit_status` | Return durable provider-write status without provider I/O. |
+| `refresh_data` | Start one explicit provider refresh when available; see [Refresh provider data](#refresh-provider-data). |
 | `get_refresh_status` | Return process-local provider refresh status. |
 | `confirm_refresh_deletions` | Confirm one process-local provider deletion candidate. |
 
-`refresh_data` and `confirm_refresh_deletions` run without `--allow-write`, but they change
-the local profile: a refresh imports provider data, and a confirmed deletion removes the local
-transactions that the provider no longer lists.
+`refresh_data` and `confirm_refresh_deletions` work without `--allow-write`, but they modify
+the local profile by importing provider data or removing local rows the provider no longer
+lists.
 
-Effective results apply your pending edits, including `get_transaction_details` and
-`get_amazon_order_details`. Committed results ignore pending edits until you commit:
+Effective reads apply pending edits (including `get_transaction_details` and
+`get_amazon_order_details`). Committed reads ignore pending edits until you commit:
 `find_duplicates`, `get_insights`, and server-side exports read committed state.
 
-The resources return the same JSON documents as the matching reads:
+Five resources expose the same JSON documents as the matching read tools:
 
 | Resource | Contents |
 | --- | --- |
 | `moneyflow://account` | Credential-blind local profile information |
 | `moneyflow://categories` | Active category groups and categories |
-| `moneyflow://merchants/top` | The 50 top effective merchants by transaction count |
-| `moneyflow://spending/monthly` | The current calendar month's effective spending by category |
-| `moneyflow://transactions/recent` | Up to 50 recent effective transactions, hidden ones included |
+| `moneyflow://merchants/top` | Top 50 effective merchants by transaction count |
+| `moneyflow://spending/monthly` | Current calendar month's effective spending by category |
+| `moneyflow://transactions/recent` | Up to 50 recent effective transactions, including hidden rows |
 
 ### Find duplicates
 
-`find_duplicates` applies the matching rule of [duplicate review](editing.md#review-possible-duplicates)
-in the TUI and web: the same date, signed amount, currency, scale, and account, and merchant
-names that match ignoring case. It searches committed transactions, hidden ones included.
-Pass `start_date` and `end_date` together to limit the dates. Transfers are left out unless
-`include_transfers` is `true`.
+`find_duplicates` uses the same rule as [duplicate review](editing.md#review-possible-duplicates)
+in the browser: matching date, signed amount, currency, scale, account, and case-insensitive
+merchant name over committed transactions (including hidden rows). Pass `start_date` and
+`end_date` together to narrow dates. Transfers are excluded unless `include_transfers` is
+`true`.
 
-Groups are numbered newest first. `offset` and `limit` (1–400, default 50) select groups. A
-response holds at most 400 transactions and only whole groups, so `group_window.returned` can
-be smaller than `limit`; continue from `offset` plus `returned`. A group with more than 400
-transactions fails with `invalid_operation`.
+Groups are ordered newest first. `offset` and `limit` (1–400, default 50) select groups. Each
+response holds at most 400 transactions and only complete groups, so `group_window.returned`
+may be smaller than `limit`; continue from `offset + returned`. A single group with more than
+400 transactions returns `invalid_operation`.
 
-Rows show committed values. `pending_edit` is `true` when a staged edit touches the
-transaction, which stays in its group until you commit. A match is a suggestion, not proof. To
-remove a duplicate, stage `delete_transactions` or `toggle_transactions_hidden` with its ID
-and commit after review.
+Rows return committed values with `pending_edit: true` when a staged edit touches the
+transaction. A match is a suggestion, not proof. To act on a duplicate, stage
+`delete_transactions` or `toggle_transactions_hidden` with its ID and commit after review.
 
 ### Staged editing
 
-Enable staged editing explicitly:
+Enable editing and commit tools explicitly:
 
 ```bash
 moneyflow mcp --profile PROFILE_NAME_OR_ID --allow-write
 ```
 
-Write-enabled tools follow this workflow:
+Follow this sequence for every edit:
 
-1. Call an editing tool below with `dry_run: true`. It validates the targets and returns a
-   bounded preview without changing the journal.
-2. Call the same tool without `dry_run` to stage one ordinary revision-checked journal
-   operation.
-3. Use `review_changes`, `undo_changes`, or `redo_changes` as needed. With an `operation_id`,
-   `review_changes` lists that operation's transactions newest first, with their date,
-   merchant, category, hidden state, and exact `money`: an object with `amount`,
-   `amount_minor`, `currency`, and `scale`.
-4. Call `commit_changes` with the exact reviewed revision.
+1. Call an editing tool with `dry_run: true` to validate targets and get a bounded preview
+   without changing the journal.
+2. Call the same tool without `dry_run` to stage one revision-checked journal operation.
+3. Inspect with `review_changes`, or adjust with `undo_changes` and `redo_changes`. Passing
+   `operation_id` to `review_changes` lists that operation's transactions newest first with
+   date, merchant, category, hidden state, and exact `money` (`amount`, `amount_minor`,
+   `currency`, `scale`).
+4. Call `commit_changes` with both `expected_revision` and `reviewed_revision` from the review.
 
-In `review_changes`, a hide operation's `before` and `after` read `Visible` and `Hidden`, or
-`Hidden` and `Visible` when it shows hidden transactions again.
+In `review_changes`, a hide operation shows `before` and `after` as `Visible` and `Hidden` (or
+`Hidden` and `Visible` when unhiding).
 
-Staging, undo, and redo take the current `expected_revision`. Commit takes both
-`expected_revision` and `reviewed_revision`; use the revision from the review, not from an
-earlier search. On a revision conflict, read the current state and review again instead of
-resending the edit automatically.
+Staging, undo, and redo require the current `expected_revision`. On `revision_conflict`, read
+current state and review again; never resend an edit automatically.
 
 ### Editing tools
 
 | Tool | Targets and effect |
 | --- | --- |
-| `update_transaction_category` | One `transaction_id`, with a category ID or name. |
-| `batch_update_category` | `transaction_ids`, with a category ID or name. |
-| `reassign_transactions_merchant` | `transaction_ids`, with exactly one of existing `merchant_id` or `new_merchant_label`; a `new_merchant_label` collision returns `conflicting_merchant_id` to pass as `merchant_id`. |
-| `rename_merchant` | Whole `merchant_id` and `new_label`; a collision returns `conflicting_merchant_id` and requires the explicit `merge_destination_id`. |
-| `toggle_transactions_hidden` | `transaction_ids`; hides the visible members of a mixed selection, otherwise flips hidden state, as the TUI does. Pending hide toggles are cancelled only when they changed every target. |
-| `delete_transactions` | `transaction_ids`; stages an undoable deletion without sending a provider request. |
-| `manage_category` | Create, rename, move, merge, or delete a category on a local, Amazon, or SimpleFIN profile. |
-| `manage_category_group` | Create, rename, merge, or delete a category group on a local, Amazon, or SimpleFIN profile. |
+| `update_transaction_category` | One `transaction_id` and a category ID or name. |
+| `batch_update_category` | `transaction_ids` and a category ID or name. |
+| `reassign_transactions_merchant` | `transaction_ids` and either an existing `merchant_id` or `new_merchant_label`. If `new_merchant_label` collides, the error returns `conflicting_merchant_id` to pass as `merchant_id`. |
+| `rename_merchant` | Whole `merchant_id` and `new_label`. A collision returns `conflicting_merchant_id` and requires explicit `merge_destination_id`. |
+| `toggle_transactions_hidden` | `transaction_ids`. Hides visible rows in a mixed selection; otherwise flips hidden state. Cancels pending hide toggles only when they changed every target. |
+| `delete_transactions` | `transaction_ids`. Stages an undoable deletion without contacting any provider. |
+| `manage_category` | Create, rename, move, merge, or delete a category on a local, Amazon, bank CSV, or SimpleFIN profile. |
+| `manage_category_group` | Create, rename, merge, or delete a category group on a local, Amazon, bank CSV, or SimpleFIN profile. |
 
-On a Monarch profile, both merchant tools refuse a destination
-[whose name another merchant shares](editing.md#open-the-editor). They return
-`provider_write_unsupported`, and `detail` names the merchant. Combine the two in Monarch first.
+On Monarch profiles, both merchant tools refuse a destination
+[whose name another active merchant shares ignoring case](editing.md#rename-a-merchant). They
+return `provider_write_unsupported`, and `detail` names the merchant; combine the two in
+Monarch first.
 
-All take `expected_revision` and optional `dry_run`. Transaction-ID arrays hold 1–100 unique
-IDs. An invalid or unsupported target rejects the whole operation; nothing is partially staged.
-A whole-merchant rename can affect more than 100 transactions: `affected_count` reports the
-full count, while `changes` previews at most 100. Use the review's target windows for larger
-operations.
+Every editing tool takes `expected_revision` and optional `dry_run`. `transaction_ids` accepts
+1–100 unique IDs. Any invalid or unsupported target rejects the whole call atomically.
+`rename_merchant` can affect more than 100 transactions: `affected_count` gives the full count
+while `changes` previews at most 100 (use `review_changes` target windows for larger edits).
 
-A deletion preview has `after: null`. A dry-run new merchant's ID is provisional; use the ID
-the staged operation returns for later edits. Dry runs leave the profile unchanged. Never
-blindly resend a hide toggle: read the current revision and pending state first.
+Deletion previews set `after: null`. A dry-run new merchant ID is provisional; use the ID from
+the staged result in follow-up calls. Never blindly resend `toggle_transactions_hidden`; read
+the current revision and pending state first.
 
-Provider restrictions apply to previews and staging. YNAB refuses hide and transfer edits;
-merchant ambiguity and other provider restrictions follow the same rules as the TUI and web.
-Monarch and YNAB taxonomy management stays in the provider's application, through MCP too.
+Provider restrictions apply during both preview and staging: YNAB refuses hide and transfer
+edits, and Monarch and YNAB refuse taxonomy management.
 
 ### Categories and groups
 
-Use `get_categories` for stable category and group IDs and the current revision. Both
-management tools require `--allow-write`, `expected_revision`, and an `action`. They stage one
-operation and never commit automatically. Revision `"0"` is valid for a pristine local profile.
+Call `get_categories` for stable IDs and the current revision. `manage_category` and
+`manage_category_group` require `--allow-write`, `expected_revision`, and `action`. Revision
+`"0"` is valid on a pristine local profile.
 
 | Action | `manage_category` fields | `manage_category_group` fields |
 | --- | --- | --- |
-| `create` | `label`, `group_id` for the parent | `label` |
+| `create` | `label`, `group_id` | `label` |
 | `rename` | `category_id`, `label` | `group_id`, `label` |
-| `move` | `category_id`, `destination_id` of the new group | Not supported |
-| `merge` | `category_id`, `destination_id` of the surviving category | `group_id`, `destination_id` of the surviving group |
-| `delete` | `category_id`, `replacement_id` when it has transactions | `group_id`, `replacement_id` when it has categories |
+| `move` | `category_id`, `destination_id` (target group) | Not supported |
+| `merge` | `category_id`, `destination_id` (surviving category) | `group_id`, `destination_id` (surviving group) |
+| `delete` | `category_id`, `replacement_id` (required if in use) | `group_id`, `replacement_id` (required if it has categories) |
 
-A replacement ID refers to the same kind of entity as the source. Category merge or delete
-reassigns its transactions; group merge or delete moves its categories. Neither deletes
-transactions. An empty category or group can be deleted without a replacement. Protected
-system entities cannot change. Fields unrelated to the chosen action are rejected, not
-ignored.
+Merging or deleting reassigns transactions (for categories) or categories (for groups) and
+never deletes transactions. Empty categories and empty groups delete without `replacement_id`.
+Protected system entities cannot change. Unrelated fields for an action are rejected.
 
-A create or rename onto a label another entry already uses is rejected; use an explicit merge
-instead. That collision returns `invalid_operation`, and its `detail` ends with
-`That label already exists; use merge instead.`
+Creating or renaming onto a label already in use returns `invalid_operation` with a `detail`
+ending in `That label already exists; use merge instead.`
 
-For example, preview a category move (replace the example IDs and revision with values from
-`get_categories`):
+Example preview of a category move (replace IDs and revision with values from `get_categories`):
 
 ```json
 {
@@ -219,94 +209,78 @@ For example, preview a category move (replace the example IDs and revision with 
 }
 ```
 
-Call `manage_category` with that input and inspect the preview. Then set `dry_run` to `false`
-to stage the move against the same revision. A concurrent edit causes `revision_conflict`; read
-again instead of blindly retrying. Review and explicitly commit the returned revision as usual.
-
-Results include the subject `entity_id`, `entity_changes` with before and after state, and an
-`entity_window` with the full affected-entity count. New entities have `before: null`; merged
-or deleted entities have `after.retired: true`. The separate `affected_count` and `changes`
-describe transactions, including hidden rows. Each preview list holds at most 100 entries; this
-limits the response, not the operation. Entity changes are ordered bytewise by stable ID. Use
-the catalog and review windows to inspect larger operations.
-
-Creating an empty category or group correctly reports zero affected transactions and one new
-entity. Create accepts no caller-supplied subject ID. IDs shown by `dry_run` are provisional
-and not reserved; use the staged result's `entity_id` for later calls. A group created by one
-call can at once be the parent of a staged category. Undo, redo, and local commit behave as
-`C` and `G` do in the TUI, including on Amazon profiles.
+Inspect the preview, then send the same request with `"dry_run": false` to stage it. Results
+return `entity_id`, `entity_changes` (ordered bytewise by stable ID, capped at 100),
+`entity_window` (full count), `affected_count`, and `changes` (capped at 100, including hidden
+rows). Created entities have `before: null`; merged or deleted entities have `after.retired: true`.
+Creating an empty entity reports zero affected transactions and one new entity. Create rejects
+caller-supplied IDs, and dry-run IDs are provisional. A newly staged group can immediately be
+used as `group_id` for a staged category.
 
 ### Commit and recovery
 
-Local and Amazon profiles fold the reviewed journal atomically. Monarch and unlocked YNAB
-profiles prepare the same durable provider write batch that the TUI and web use.
-`get_commit_status`, `pause_commit`, `resume_commit`, `stop_and_reconcile`,
-`get_reconcile_status`, and `confirm_reconcile` expose only bounded status and control
-operations. MCP tools never bypass the durable provider writer.
+Local, Amazon, bank CSV, and SimpleFIN commits fold the reviewed journal atomically. Monarch
+and unlocked YNAB commits start the shared durable provider write batch. `get_commit_status`,
+`pause_commit`, `resume_commit`, `stop_and_reconcile`, `get_reconcile_status`, and
+`confirm_reconcile` inspect and control that batch.
 
-An accepted commit response can mean a batch is running, not that every write finished. Poll
-`get_commit_status` and inspect its phase. After a server restart, inspect that durable status
-and explicitly resume eligible work; startup alone does not resume it. Use the current batch
-version for controls. `stop_and_reconcile` abandons the failed and unsent frozen intent and
-reloads provider truth; it does not undo remote writes that already succeeded.
+An accepted `commit_changes` response can mean a provider batch is still running. Poll
+`get_commit_status` and inspect `phase`. After a restart, check status and explicitly resume
+eligible work; startup never resumes a batch. Pass the current batch version to control tools.
+`stop_and_reconcile` discards failed and unsent edits from the batch and reloads provider data;
+it does not undo writes the provider already accepted.
 
-When a write finishes, the `write` object has no `phase`, and `completed_at` records when it
-finished. `total` and `completed` keep the finished batch's counts until the profile changes
-again, for example with the next edit. A `write` object with neither `phase` nor
-`completed_at` means no write finished at the current revision. After `stop_and_reconcile`,
-that means the batch's remaining edits were discarded.
+When a write finishes, `write` omits `phase` and sets `completed_at`. `total` and `completed`
+keep the finished batch's counts until the profile changes again. A `write` object with neither
+`phase` nor `completed_at` means no write completed at the current revision (including after
+`stop_and_reconcile` discarded remaining edits).
 
-If the background write stopped while the batch still reads as writing or reconciling, the
-`write` object carries `run_failure` with the problem `code` and `detail`. The batch can resume
-once its lease expires, after 2 minutes. The server also writes
-`level=ERROR code=provider_write_stopped cause=<code>` to standard error. That line carries
-only codes, never error text, request data, or credentials.
+If the background worker stops while the batch still reads as writing or reconciling, `write`
+includes `run_failure` (`code` and `detail`). The batch becomes resumable after its 2-minute
+lease expires. Standard error also logs `level=ERROR code=provider_write_stopped cause=<code>`
+with codes only.
 
-For an uncertain Monarch update, `resume_commit` first checks the affected transaction. It can
-confirm an edit that was already applied, or retry one that still matches its previous value,
-without fetching the full history. See [write recovery](editing.md#recover-an-interrupted-provider-write).
+For an uncertain Monarch update, `resume_commit` checks the affected transaction on its
+recorded date first to confirm an applied change or retry an unchanged one without fetching
+full history. See [Recover an interrupted provider write](editing.md#recover-an-interrupted-provider-write).
 
 ### Audit warning
 
-Moneyflow can save your changes but fail to record their completion in the profile's
-[audit log](../config/caching.md#where-can-i-inspect-past-edits). Results then carry
-`audit_warning` with the fixed text `Changes saved, but the audit log could not record completion.`
+If Moneyflow saves changes but fails to write their completion entry to the
+[audit log](../config/caching.md#inspect-past-edits), responses include `audit_warning` set to
+`Changes saved, but the audit log could not record completion.`
 
-- `commit_changes` reports it for a commit that saves locally, without a provider write.
-- For Monarch and YNAB, the warning usually first appears in `get_commit_status` after the
-  background write finishes, because `commit_changes` has already returned.
-  `get_account_info` reports it in the same `write` status object.
-- `get_reconcile_status` and `confirm_reconcile` carry it in their `write` object once a
-  reconcile saves.
-- `pause_commit` and `resume_commit` results never carry it.
+- `commit_changes` reports it for local commits.
+- For Monarch and YNAB, it usually appears in `get_commit_status` and `get_account_info`
+  (inside the `write` object) once the background write finishes.
+- `get_reconcile_status` and `confirm_reconcile` report it in `write` once a reconcile saves.
+- `pause_commit` and `resume_commit` never return it.
 
-Later reads in the same server process repeat it until the next saved commit or write result
-clears it. The changes are saved, so do not commit or resend them. Only the log's completion
-record is missing.
+Subsequent reads in the same process repeat the warning until the next saved commit or write
+clears it. Do not resend the commit: the changes are already saved.
 
 ## Chart insights
 
-`get_insights` returns the chart data behind one web view: KPIs with the prior-period
-comparison, cash flow per chart period, spending and income composition, the calendar, and
-per-row trend series. It reads **committed** values only, so it can differ from the effective
-transaction reads until you commit.
+`get_insights` returns the same committed chart data that powers the browser charts: KPIs with
+prior-period comparisons, cash flow per chart period, spending/income composition, daily
+calendar, and per-row trend series. Because it reads **committed** data only, it can differ
+from effective transaction reads until you commit.
 
 | Input | Meaning |
 | --- | --- |
-| `start_date`, `end_date` | Inclusive ISO dates. Omit both for all time; one alone is invalid. |
-| `currency`, `scale` | Required together when the profile has more than one currency; otherwise default to its only one. |
-| `group_by` | `merchant`, `category`, `group`, `account`, or `time`. Omit it for a transaction view. |
-| `merchant_id`, `category_id`, `group_id`, `account_id` | Narrow the view to one entity each, like drilling into its row. |
-| `search` | The view's case-insensitive regular expression over merchant and category names, and product names in an Amazon profile. |
-| `include_hidden` | With `group_by`, `false` leaves hidden transactions out of the grouped rows. Default `true`. A transaction view always lists and counts hidden transactions, and they never add money. |
-| `include_transfers` | Include the Transfers category group. Default `false`. |
-| `keys` | At most 200 row IDs of the `group_by` dimension to chart as series, counting repeats. Not allowed for `time` or a transaction view. |
-| `summary` | Include the view-wide charts. Default `true`. |
+| `start_date`, `end_date` | Inclusive ISO dates (`YYYY-MM-DD`). Omit both for all time; one alone is invalid. |
+| `currency`, `scale` | Required together when a profile has multiple currencies; otherwise default to its sole currency. |
+| `group_by` | `merchant`, `category`, `group`, `account`, or `time`. Omit for a transaction view. |
+| `merchant_id`, `category_id`, `group_id`, `account_id` | Filter to one entity each (equivalent to drilling in). |
+| `search` | Case-insensitive regular expression over merchant, category, and (for Amazon profiles) product names. |
+| `include_hidden` | With `group_by`, `false` excludes hidden rows from grouped counts (default `true`). Transaction views always include hidden rows, and hidden rows never contribute money. |
+| `include_transfers` | Include the Transfers category group (default `false`). |
+| `keys` | Up to 200 row IDs of the `group_by` dimension (counting repeats) to return trend series for. Invalid for `time` or transaction views. |
+| `summary` | Include view-wide charts (default `true`). |
 
-ID filters apply in the order merchant, category, group, account; `group_by` then groups what
-remains. Grouping by a filtered dimension is invalid. Get IDs from `get_merchants`,
-`get_categories`, or transaction reads. For example, this request charts two categories of one
-merchant over August:
+ID filters apply in the order merchant, category, group, account, and `group_by` groups what
+remains. Grouping by a filtered dimension is invalid. Example charting two categories of one
+merchant for August:
 
 ```json
 {
@@ -318,46 +292,31 @@ merchant over August:
 }
 ```
 
-The result has the standard header and revision, plus `currency`, `scale`, `today`, `latest`,
-`ranges`, `summary`, and `series`. The server derives every range from the dates and its
-clock, following the web's [chart](web.md#charts) and
-[comparison](web.md#compare-with-the-previous-period) rules; a year scope, for example, charts
-one period per year. `ranges.context` lists the chart periods, and cash-flow
-and series values follow its order. Each amount is a money object with `amount`,
-`amount_minor`, `currency`, and `scale`. The server computes changes such as `net_change` and
-`vs_prior`; `percent_tenths` and `share_tenths` are tenths of a percent. `pending_count` counts
-transactions the bank still lists as pending, not your pending edits, which insights never
-read.
+Results include the standard header and revision plus `currency`, `scale`, `today`, `latest`,
+`ranges`, `summary`, and `series`. Ranges follow the browser's [chart](web.md#charts) and
+[comparison](web.md#compare-with-the-previous-period) rules. `ranges.context` orders the chart
+periods for cash-flow and series values. Money values are objects with `amount`, `amount_minor`,
+`currency`, and `scale`. `percent_tenths` and `share_tenths` are tenths of a percent.
+`pending_count` counts bank-pending transactions, not pending edits.
 
-An ID filter that matches nothing, such as a merchant, category, group, or account ID that does
-not exist, is not an error; it returns zeros.
-
-Invalid input returns `invalid_operation` with a `detail` that starts with
-`The insights request is invalid:` and gives the reason, such as a regular-expression syntax
-error, a currency and scale the profile does not have, or a grouping that repeats a filtered
-dimension. A profile with no transactions returns the same code when you give no `currency`,
-because there is no currency to default to. With an explicit `currency` and `scale`, it
-succeeds and returns zeros.
+An entity ID filter matching no transactions returns zeros rather than an error. Invalid input
+returns `invalid_operation` with `detail` starting with `The insights request is invalid:`. An
+empty profile with no `currency` returns that error because there is no default currency; pass
+explicit `currency` and `scale` to receive zeros.
 
 ## Server-side export
 
-`preview_export` defaults to the full committed profile. It reports the transaction count,
-revision, excluded pending-operation count, and inactive redo-operation count. It creates no
-file and does not take the export execution lock, so its counts describe that preview, not a
-frozen snapshot.
+`preview_export` reports the matching transaction count, revision, excluded pending-operation
+count, and inactive redo-operation count without creating a file or taking the export lock. Its
+counts describe that moment, not a locked snapshot.
 
-Call `export_transactions` with no arguments for Parquet, or choose a format:
-
-```json
-{"format": "csv"}
-```
-
-Supported formats are `parquet`, `csv`, and `sqlite`. The default is the **full committed
-profile**, including hidden transactions. Both tools also accept `scope: "filtered"` and a
-`filter` object:
+`export_transactions` writes a `parquet` (default), `csv`, or `sqlite` file for the **full
+committed profile** (including hidden rows), or for a filtered subset when you pass
+`scope: "filtered"` and a `filter` object:
 
 ```json
 {
+  "format": "csv",
   "scope": "filtered",
   "filter": {
     "start_date": "2026-01-01",
@@ -368,93 +327,76 @@ profile**, including hidden transactions. Both tools also accept `scope: "filter
 }
 ```
 
-Use that input for `preview_export`; add `"format": "csv"` to use it for
-`export_transactions`. Filters mean what they mean in `get_transactions`: inclusive dates, a
-case-insensitive literal merchant substring, `category_id` or normalized `category_label` (not
-both), exact `min_amount` and `max_amount` strings with their required `currency` and `scale`,
-and `include_hidden` (default true). Every supplied predicate must match. There is no `offset`
-or `limit`: the file holds every matching committed row, including rows beyond the
-transaction-read window. An empty filter object matches the whole committed profile. Filtered
-scope requires the object; full scope rejects a filter object instead of silently ignoring it.
+Filter fields match `get_transactions`: inclusive `start_date`/`end_date`, case-insensitive
+literal `merchant` substring, `category_id` or normalized `category_label` (not both), exact
+`min_amount`/`max_amount` strings with required `currency` and `scale`, and `include_hidden`
+(default `true`). All supplied predicates must match. There is no `offset` or `limit`: every
+matching committed row exports. An empty `filter` object matches the full committed profile.
+`scope: "filtered"` requires `filter`; full scope rejects `filter`.
 
-Pending edits, including pending deletions, are excluded, so the file can differ from MCP's
-effective transaction reads. The result's `excluded_pending_operations` makes that difference
-explicit. Category IDs and labels resolve against the committed taxonomy too: a pending rename
-does not change which label an export accepts. Commit first when you need those changes in the
-file.
+Pending edits (including pending deletions and pending category renames) are excluded, and
+`excluded_pending_operations` reports how many were left out. Commit first to include them.
 
-The file is created in the selected profile's `exports/` directory on the machine running the
-server. The result holds `location: "server"`, `path`, `filename`, `format`, `size_bytes`,
-`transaction_count`, and the captured `revision` and journal exclusion counts. Execution
-captures the committed revision current at that moment; the result and file metadata are
-authoritative, even if an earlier preview showed different counts. The tool reply does not
-carry the financial dataset. For filtered exports, the file's `canonical_query` metadata
-records the filter as deterministic JSON tagged `mcp_transactions_v1`, not as a TUI or web
-analytical URL. Filter text stays in the exported file, not in diagnostic logs.
+Files save privately and atomically inside the profile's `exports/` directory on the server
+without overwriting existing files. Callers cannot pick output paths. Responses return
+`location: "server"`, `path`, `filename`, `format`, `size_bytes`, `transaction_count`,
+`revision`, and journal exclusion counts, not the dataset itself. Filtered exports record
+deterministic JSON tagged `mcp_transactions_v1` in `canonical_query` metadata.
 
-**HTTP clients receive a server-side path, not a download or an MCP attachment.** Retrieve the
-file on that machine or use the web application's download workflow. Callers cannot choose
-arbitrary output paths. Files use the existing private, atomic, no-overwrite publication path;
-repeated exports create distinct filenames. Paths are user-facing results, never diagnostic log
-fields.
+**HTTP clients receive a server path, not a file download.** Retrieve the file from the server
+host or use the browser app's download flow.
 
 Both export tools work without `--allow-write`, offline, during reconnect, and during a
-provider write batch. They do not refresh providers, change the profile revision, or commit
-staged edits. `export_transactions` still has a non-read-only MCP annotation because it
-creates a file; read-only here means no user-intent editing, not a ban on export files.
+provider write batch, without changing the profile revision or contacting providers.
+`export_transactions` carries a non-read-only MCP annotation because it writes a file.
 
-| Result | Cause |
+| Error code | Cause |
 | --- | --- |
-| `export_empty` | Execution found an empty profile or filtered result; preview reports zero |
-| `export_busy` | Another export holds the export lock |
+| `export_empty` | No committed rows matched at execution time (preview returns 0) |
+| `export_busy` | Another export holds the profile's export lock |
 | `export_invalid` | Invalid format |
-| `export_failed` | Filesystem failure |
-| `export_cancelled` | Cancellation seen before publication, when a response can still be delivered; no export is published |
+| `export_failed` | Filesystem error |
+| `export_cancelled` | Canceled before file publication (no file written) |
 
-If a reply is lost after publication, the file remains; check the server's exports directory
-before retrying. These are transaction exports, not restorable profile backups with
-credentials or journal history.
+If a response drops after publication, check the server's `exports/` directory before retrying.
+Transaction exports are not restorable profile backups.
 
 ## Refresh provider data
 
-`refresh_data` is available in read-only and write-enabled modes for a bound Monarch, unlocked
-YNAB, or connected SimpleFIN profile. It starts one explicit refresh and returns a
-process-local attempt ID. For Monarch, it reads the last 90 days unless complete history is
-due, as `r` does; pass `complete_history: true` to read complete history. See
+`refresh_data` works in both read-only and write-enabled modes for bound Monarch, unlocked
+YNAB, and connected SimpleFIN profiles. It starts one explicit refresh and returns a
+process-local attempt ID. On Monarch, it runs a 90-day recent refresh unless complete history
+is due; pass `complete_history: true` for complete history. See
 [Monarch refresh](monarch.md#refresh-data).
 
-While a refresh runs, `refresh_data` returns that refresh's attempt ID when the refresh reads
-at least what the call asks for. A call that asks for more, such as `complete_history: true`
-during a 90-day refresh, returns the ID of one follow-up refresh instead. The follow-up starts
-when the running refresh stops, later calls share it, and `get_refresh_status` reports it as
-running until then.
+If a refresh is already running, `refresh_data` returns that attempt ID when the running
+refresh covers at least what the call requests. A broader call (such as `complete_history: true`
+during a 90-day refresh) queues one follow-up refresh that starts when the running one finishes;
+`get_refresh_status` reports it as running until then.
 
-A call during a refresh that waits for deletion confirmation returns that refresh, unless the
-call asks for more; then a new refresh replaces it, and its confirmation token stops working. A
-new refresh also replaces it once another process has refreshed or edited the profile, because
-it read the provider before that change.
+If a refresh is waiting for deletion confirmation, a narrower or equal call returns it, while a
+broader call replaces it and invalidates its confirmation token. Another process refreshing or
+editing the profile also invalidates a waiting confirmation.
 
-Poll `get_refresh_status` for completion; it reports `fetched`, `total`, `verifying`, and
-`percent` while the refresh runs. If the deletion guard requires confirmation, take the
-process-local token from the matching status result and call `confirm_refresh_deletions`.
+Poll `get_refresh_status` (`fetched`, `total`, `verifying`, `percent`) until completion. If
+removal confirmation is required, pass the confirmation token from status to
+`confirm_refresh_deletions`.
 
-Refresh can rebase pending operations and discard an inactive redo tail under the same rules as
-the TUI and web. Amazon import stays interactive and is not available through MCP; use the
-TUI, the web app, or `moneyflow provider import amazon`.
+Refreshing can rebase pending edits and discard inactive redo history just as in the browser.
+Amazon imports are not exposed through MCP; use the browser or `moneyflow provider import amazon`.
 
-If Monarch authentication expires, reconnect from a terminal:
+If a Monarch session expires, reconnect from a terminal:
 
 ```bash
 moneyflow provider connect monarch --profile PROFILE_NAME_OR_ID
 ```
 
-Then start a new explicit refresh or resume the durable write batch. MCP tools never prompt for
-passwords or verification codes. YNAB vault unlocking happens only before server startup, with
-the explicit `--unlock` flag.
+Then start a new refresh or resume the write batch. MCP never prompts for credentials or
+verification codes.
 
 ## Authenticated HTTP
 
-Streamable HTTP is stateless and binds to loopback by default:
+Streamable HTTP is stateless and binds loopback only:
 
 ```bash
 moneyflow mcp \
@@ -463,27 +405,26 @@ moneyflow mcp \
   --listen 127.0.0.1:8081
 ```
 
-The exact endpoint is `http://127.0.0.1:8081/mcp/`. On first use, Moneyflow creates a private,
-profile-scoped bearer-token file. Startup prints the endpoint and the token file's path, never
-the token value. Reveal or rotate it only when configuring a client:
+The exact endpoint is `http://127.0.0.1:8081/mcp/`. On first use, Moneyflow creates a private
+bearer-token file scoped to the profile and prints the endpoint and token file path (never the
+token value). Reveal or rotate the token from a terminal:
 
 ```bash
 moneyflow mcp token reveal --profile PROFILE_NAME_OR_ID
 moneyflow mcp token rotate --profile PROFILE_NAME_OR_ID
 ```
 
-Send the value in an `Authorization: Bearer TOKEN_VALUE` header. Keep it out of URLs, command
-history, proxy logs, and screenshots. Rotation takes effect on the running server's next
-request.
+Send `Authorization: Bearer TOKEN_VALUE` on every request. Keep tokens out of URLs, shell
+history, proxy logs, and screenshots. Rotation takes effect on the next request without
+restarting the server.
 
-HTTP requests must use the exact endpoint path and canonical host. A browser request with an
-`Origin` header must match the configured canonical origin exactly. The server sets
-`no-store`, issues no cookies, and does not enable Cross-Origin Resource Sharing (CORS).
+Requests must match the exact endpoint path and canonical `Host`. Browser requests sending an
+`Origin` header must match the canonical origin exactly. Responses set `no-store`, set no
+cookies, and disable CORS.
 
-## Caddy and a private network
+## Proxy through Caddy on a private network
 
-To publish the endpoint through an existing private Caddy proxy, keep Moneyflow on loopback and
-set one canonical external URL whose path matches the base path:
+Keep Moneyflow on loopback and set `--base-path` and `--external-url` with matching paths:
 
 ```bash
 moneyflow mcp \
@@ -502,49 +443,42 @@ finance.example.invalid {
 }
 ```
 
-Replace the reserved example host with a private name. Caddy supplies transport encryption and
-any extra access policy. Moneyflow still requires its bearer token and the exact canonical
-authority, and rejects direct requests to the loopback listener while `--external-url` is set.
+Replace the example host with your private hostname. Caddy provides TLS and any network access
+policy. Moneyflow still enforces the bearer token and canonical authority, and rejects direct
+requests to loopback while `--external-url` is set.
 
 ## Limits
 
-- One MCP process serves one explicit saved profile. It never creates a profile implicitly.
-- Transaction windows hold at most 1,000 rows.
-- Combined structured and text tool content is at most 8 MiB.
-- Transaction batch staging accepts at most 100 exact transaction IDs and is atomic.
+- One MCP process serves one existing profile; it never creates profiles.
+- Transaction windows return at most 1,000 rows.
+- Combined structured and text response content is at most 8 MiB.
+- Atomic transaction batch edits accept at most 100 unique transaction IDs.
 - HTTP request bodies are at most 1 MiB.
-- Process-local refresh and reconciliation confirmation tokens do not survive a server
-  restart.
-- A confirmation token expires 10 minutes after its refresh or reconciliation began reading
-  provider data. The attempt then fails with `provider_confirmation_invalid`, and a new refresh
-  or reconciliation can start.
-- A refresh or reconciliation that waits for confirmation is obsolete once another process
-  refreshes or edits the profile, or resumes, reconciles, or finishes its write batch, because
-  it was computed before that change. The next `refresh_data` or `stop_and_reconcile` call then
-  fails the waiting attempt with `provider_confirmation_invalid`, as at its deadline, and
-  handles the call as a new request.
+- Refresh and reconciliation confirmation tokens are process-local and do not survive a restart.
+- Confirmation tokens expire 10 minutes after the refresh or reconciliation began reading
+  provider data, failing with `provider_confirmation_invalid`.
+- If another process refreshes, edits, or resolves a write batch while a confirmation waits,
+  the waiting attempt becomes obsolete and the next `refresh_data` or `stop_and_reconcile` call
+  fails it with `provider_confirmation_invalid` and starts a new request.
 
-Use `moneyflow tui` or `moneyflow web` for profile creation, provider onboarding, interactive
-Amazon imports, and visual review of large edit batches.
+Use `moneyflow web` or the CLI for creating profiles, provider onboarding, interactive Amazon
+imports, and visually reviewing large edit batches.
 
 ## SimpleFIN (experimental)
 
-Connect through the CLI, TUI, or web app first; see the [SimpleFIN guide](simplefin.md).
-Cached MCP reads need no provider access. Explicit refresh imports newly observed posted
-transactions without overwriting local rows. The one-hour manual floor and any later rate-limit
-retry time still apply. With `--allow-write`, edits and reviewed commits use the shared local
-journal. Commit never writes to SimpleFIN or starts a bank-write batch.
+Connect SimpleFIN through `moneyflow web` or `moneyflow provider connect simplefin` first; see
+[SimpleFIN](simplefin.md). Cached reads work offline. `refresh_data` adds newly posted
+transactions without overwriting local rows and enforces the one-hour manual floor and any
+rate-limit retry time. With `--allow-write`, edits commit locally and never write to SimpleFIN.
 
 ## Protocol details
 
-Moneyflow targets the [2026-07-28 MCP contract][mcp-spec] using the official Go SDK v1.7.0.
-Current clients use `server/discover` and per-request protocol metadata over stdio or HTTP.
-HTTP clients also send `Mcp-Protocol-Version`, `Mcp-Method`, and, where required, the
-operation's `Mcp-Name`. The SDK handles protocol negotiation; Moneyflow adds no separate
-legacy adapter.
+Moneyflow implements the [2026-07-28 MCP specification][mcp-spec] using the official Go SDK
+`v1.8.0`. Clients use `server/discover` and per-request metadata (`Mcp-Protocol-Version`,
+`Mcp-Method`, and `Mcp-Name` over HTTP). The SDK handles protocol negotiation.
 
-Profile tool and resource metadata uses private cache scope with zero lifetime. HTTP responses
-stay `no-store`. Moneyflow's structured financial documents carry their own `version: "1"`,
-which is not the MCP protocol date.
+Profile tool and resource metadata sets private cache scope with zero lifetime, and HTTP
+responses keep `no-store`. Structured financial payloads carry `version: "1"`, independent of
+the MCP protocol date.
 
 [mcp-spec]: https://modelcontextprotocol.io/specification/2026-07-28

@@ -1,116 +1,113 @@
 # YNAB
 
-Connect one YNAB budget to review its transactions in the browser, the terminal, or an MCP
-client. Reviewed payee and category changes and deletions are written back to YNAB when you
-commit them. The token is stored in an encrypted local vault, and each Moneyflow process must
-unlock it before it can refresh or write.
+Connect one YNAB budget (called a plan in YNAB's API) to review transactions in the browser or
+through an MCP client. Reviewed payee changes, category changes, and deletions write back to
+YNAB on commit. Your personal access token stays in an encrypted local vault, and each
+Moneyflow process must unlock it before refreshing or writing.
 
-## What writes back to YNAB?
+## What writes back to YNAB
 
 | Change | On commit |
 | --- | --- |
 | Payee (merchant) | Written to YNAB |
-| Category, including clearing it | Written to YNAB |
+| Category, including clearing a category | Written to YNAB |
 | Transaction deletion | Written to YNAB |
-| Payee change or deletion of a split parent | Written to YNAB |
+| Payee change or deletion on a split parent | Written to YNAB |
 | Category change on a split parent | Refused |
-| Hide or show | Refused |
+| Hide or show in reports | Refused |
 | Edits to transfers | Refused |
-| Create, rename, move, merge, or delete a category or group | Refused |
+| Create, rename, move, merge, or delete categories or groups | Refused |
 
-Moneyflow refuses unsupported edits before they are staged. Clearing a category is distinct
-from leaving it unchanged. Commits use the shared [review and commit workflow](editing.md#review-and-commit)
-and its durable write batch.
+Unsupported edits are rejected before staging. Clearing a category is distinct from leaving it
+unchanged. Commits use the shared [review and commit workflow](editing.md#review-and-commit)
+and durable write batch.
 
 ## Connect a profile
 
-You need a YNAB personal access token. Create one in YNAB under Account Settings, then
-Developer Settings. The browser and the terminal use the same steps:
+Create a personal access token in YNAB under **Account Settings > Developer Settings**.
 
-1. Run `moneyflow web` or `moneyflow tui`.
-2. Choose **Add profile** (`a`), then **YNAB** (`y`).
+1. Run `moneyflow web`.
+2. Click **Add profile** (or press `a`), then choose **YNAB** (or press `y`).
 3. Enter a profile name.
-4. Enter the personal access token, then create and confirm a Moneyflow account password. The
-   password encrypts the token in the local vault.
-5. Choose the budget. YNAB's API calls it a plan.
-6. Check the budget currency. Moneyflow takes it from the budget, so you cannot edit it.
+4. Paste your personal access token, then create and confirm a Moneyflow account password to
+   encrypt the local vault.
+5. Select your budget (plan).
+6. Review the budget's currency (taken directly from YNAB; not editable).
 7. Wait for the first import to finish.
 
-The budget's currency and scale bind the profile. Reconnecting cannot silently point the same
-profile at another budget.
+The budget's currency and scale bind the profile permanently; reconnecting cannot silently
+switch to a different budget.
 
-From the command line, `moneyflow provider connect ynab` prompts for the token, the account
-password and its confirmation, and a budget number:
+### Connect from the command line
 
 ```bash
 moneyflow provider connect ynab
 moneyflow provider connect ynab --profile "Example Profile"
 ```
 
-In an empty data folder, the command creates a profile named **YNAB**. Otherwise `--profile`
-selects an existing profile by name or ID. Rename a profile with
+The command prompts for your token, Moneyflow account password and confirmation, and budget
+number. In an empty data folder, it creates a profile named **YNAB**; otherwise `--profile`
+selects an existing profile by name or ID. Rename it afterward with
 `moneyflow profile rename --profile YNAB --name "Example Budget"`.
 
 ## Token storage
 
-The token stays encrypted with your account password in `providers/ynab/credentials.enc`
-inside the profile folder. Moneyflow never saves it in plain text and never unlocks it
-automatically after a restart. The SQLite database is not application-encrypted; see
-[storage](../config/caching.md).
+Your token is encrypted with your Moneyflow account password in
+`providers/ynab/credentials.enc` inside the profile folder. Moneyflow never writes the token in
+plain text and never unlocks it automatically across restarts. The SQLite database is not
+application-encrypted; see [Profiles, storage, and refresh](../config/caching.md).
 
 ## Open and unlock
 
-When you open a YNAB profile, choose one:
+When you select a YNAB profile in `moneyflow web`, choose:
 
-- **Unlock YNAB** in the browser, or Enter in the terminal's profile list: enter the account
-  password to refresh and write.
-- **Open Offline** in the browser, or `o` in the terminal: browse committed data without network
-  access.
+- **Unlock YNAB:** enter your Moneyflow account password to enable refreshing and write-back.
+- **Open Offline:** browse committed data without contacting YNAB.
 
 ## Refresh data
 
-Press `r` in the browser or the terminal, or select **Refresh** in the browser's sidebar. Every
-refresh reads a complete budget snapshot. While an unlocked `moneyflow tui` or `moneyflow web`
-stays open, Moneyflow also refreshes YNAB every six hours.
+Press `r` or click **Refresh** in the sidebar. Every YNAB refresh downloads a complete budget
+snapshot. While an unlocked `moneyflow web` server stays open, Moneyflow refreshes YNAB
+automatically every 6 hours.
 
-The adapter converts YNAB milliunits to the profile's scale exactly, or rejects the import.
+- YNAB milliunits convert to the profile's scale exactly, or the import fails.
+- Transfers and off-budget activity are marked hidden in reports.
+- Uncleared status is preserved.
+- Split details remain attached to the parent transaction rather than appearing as separate
+  editable rows.
 
-- Transfers and off-budget activity are hidden in reports.
-- Uncleared status is kept.
-- Split details stay on the parent transaction. They are not separate editable rows.
+## Use YNAB with MCP
 
-## Use YNAB through MCP
-
-An MCP server opens YNAB offline unless you unlock it:
+MCP opens YNAB offline unless you unlock the vault at startup:
 
 ```bash
-./bin/moneyflow mcp --profile "Example Profile" --unlock --allow-write
+moneyflow mcp --profile "Example Profile" --unlock --allow-write
 ```
 
-`--unlock` reads the account password from the controlling terminal. It neither refreshes nor
-commits at startup, and it does not imply `--allow-write`. GUI clients have no controlling
-terminal, so use the [authenticated HTTP workflow](mcp.md#authenticated-http) instead. Never
-send the account password as a tool argument.
+`--unlock` reads your Moneyflow account password from the controlling terminal. It does not
+refresh, commit, or enable `--allow-write` on its own. For GUI clients without a controlling
+terminal, start the [authenticated HTTP server](mcp.md#authenticated-http) from a terminal.
+Never pass your password in tool arguments or config files.
 
 ## Limitations
 
-- Synthetic tests are not live-write sign-off for your budget. Review targets carefully before
-  committing.
-- Split lines cannot be edited.
-- Moneyflow does not manage YNAB's categories or category groups.
+- Automated tests use synthetic servers and do not guarantee live-write behavior on your budget;
+  review changes carefully before committing.
+- Split lines cannot be edited individually.
+- Categories and groups must be managed in YNAB.
 
-See [provider architecture](../architecture/providers.md#ynab) for the write contract.
+See [YNAB provider architecture](../architecture/providers.md#ynab) for the write contract.
 
 ## Troubleshooting
 
-- **YNAB returns 429 (rate limited):** the write batch parks until its next eligible time.
-  Repeated clicking does not bypass the limit. Follow the status and recovery guidance.
-- **A write stops partway:** see
-  [recover an interrupted provider write](editing.md#recover-an-interrupted-provider-write).
-- **Moneyflow refuses the data folder:** it holds Python app files. See
-  [moving Python data](../getting-started/transition.md#move-python-data-out-of-moneyflow).
+- **Rate limit (HTTP 429):** the write batch pauses until its next eligible retry time.
+  Repeated clicks do not bypass it; wait for the displayed time or follow write status.
+- **Interrupted write:** see
+  [Recover an interrupted provider write](editing.md#recover-an-interrupted-provider-write).
+- **Data directory refused:** it contains Python Moneyflow files. See
+  [Move Python data out of `~/.moneyflow`](../getting-started/transition.md#move-python-data-out-of-moneyflow).
 
-To remove the local credential vault and keep the profile's data:
+Remove the local YNAB credential vault while keeping your imported transactions:
 
 ```bash
 moneyflow provider disconnect ynab --profile "Example Profile"

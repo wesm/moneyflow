@@ -171,7 +171,7 @@ func TestYNABCapabilitiesExplainUnsupportedHiddenChanges(t *testing.T) {
 	}
 	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 		ReadSource: source, Provider: "ynab", Currency: "USD", Scale: 2,
-		Renderer: "tui", InstanceID: "instance-a", Now: func() time.Time { return now },
+		Renderer: "cli", InstanceID: "instance-a", Now: func() time.Time { return now },
 	}))
 	_, err := service.RefreshProvider(ctx, app.ProviderRefreshRequest{
 		Manual: true, State: app.DefaultViewState(), Selection: app.EmptySelection(),
@@ -260,7 +260,7 @@ func TestYNABCapabilitiesRequireUnlockedReaderAndNeverOfferProviderCommit(t *tes
 	}
 	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 		ReadSource: source, Provider: "ynab", Currency: "USD", Scale: 2,
-		Renderer: "tui", InstanceID: "instance-ynab", Now: func() time.Time { return now },
+		Renderer: "cli", InstanceID: "instance-ynab", Now: func() time.Time { return now },
 	}))
 	_, err := service.RefreshProvider(ctx, app.ProviderRefreshRequest{
 		Manual: true, State: app.DefaultViewState(), Selection: app.EmptySelection(),
@@ -359,7 +359,7 @@ func TestMonarchCapabilitiesLockMutationsDuringUnfinishedWriteBatch(t *testing.T
 		ExpectedRevision: mutated.Revision, ReviewedRevision: mutated.Revision,
 		ExpectedGeneration: providerState.Refresh.Generation,
 		Lease: store.ProviderOperationLease{
-			OwnerID: "write-owner", Renderer: "tui", Kind: store.ProviderOperationWrite,
+			OwnerID: "write-owner", Renderer: "cli", Kind: store.ProviderOperationWrite,
 			ExpiresAt: now.Add(time.Minute),
 		},
 		ProposedBatchID: "batch-a", ProposedItemIDs: []string{"item-a"},

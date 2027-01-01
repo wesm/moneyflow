@@ -229,6 +229,6 @@ func TestProfileRenameCommandRefusesAnInterruptedRootRecovery(t *testing.T) {
 	_, _, err = executeCommand(t, "profile", "rename", "--profile", "Unknown profile", "--name", "Monarch")
 
 	require.ErrorContains(t, err, "finish this profile's recovery first")
-	require.ErrorContains(t, err, "moneyflow tui")
+	require.ErrorContains(t, err, "moneyflow web")
 	require.NoFileExists(t, filepath.Join(paths.Root, profilecatalog.ManifestFilename))
 }

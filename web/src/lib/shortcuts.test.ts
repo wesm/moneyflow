@@ -50,7 +50,7 @@ const capabilities = [
 }))
 
 describe('Moneyflow browser shortcuts', () => {
-  it('matches the TUI read-only keys without lifecycle bindings', () => {
+  it('handles every read-only key', () => {
     expect(() => validateCapabilities(capabilities)).not.toThrow()
     const handlers = { local: vi.fn(), apply: vi.fn() }
     const shortcuts = createMoneyflowShortcuts(capabilities, handlers)
@@ -170,7 +170,7 @@ describe('Moneyflow browser shortcuts', () => {
     }
   })
 
-  it('moves the cursor with the TUI paging keys, and p opens the period chooser', () => {
+  it('moves the cursor with the paging keys, and p opens the period chooser', () => {
     const handlers = { local: vi.fn(), apply: vi.fn() }
     const shortcuts = createMoneyflowShortcuts(capabilities, handlers)
     const presses = [

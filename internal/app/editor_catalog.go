@@ -30,17 +30,6 @@ type EditorCatalog struct {
 	Groups     []EditorChoice
 }
 
-// EditorCatalog returns active profile choices without exposing the effective snapshot.
-func (service *Service) EditorCatalog() (EditorCatalog, error) {
-	service.interactions.Lock()
-	defer service.interactions.Unlock()
-	snapshot, err := service.effectiveSnapshot()
-	if err != nil {
-		return EditorCatalog{}, errors.New("editor catalog is unavailable")
-	}
-	return editorCatalog(snapshot), nil
-}
-
 // EditorCatalogAt refreshes, revision-checks, and derives choices from one cache generation.
 func (service *Service) EditorCatalogAt(
 	ctx context.Context,

@@ -1,15 +1,16 @@
 # Website and publishing
 
-Moneyflow builds one static site for moneyflow.dev: a homepage at `/`, the Zensical
-documentation at `/docs/`, and an agent index at `/llms.txt`. Every docs page also has a
-Markdown copy for agents. These are website routes, not routes served by the financial web
+Read this page to understand how Moneyflow builds, verifies, previews, and deploys
+`moneyflow.dev`. The build produces one static site containing a hand-written homepage at `/`,
+Zensical documentation at `/docs/`, Markdown copies of every docs page, and an agent index
+at `/llms.txt`. These are public website routes, not routes served by the local financial web
 application.
 
 ## Build and inspect
 
-Follow [documentation setup](https://github.com/wesm/moneyflow/blob/main/docs/README.md#how-do-i-check-a-change)
-for mise tools, tmux, Playwright, and the private temporary directory. From the repository root,
-with mise activated (or each command prefixed by `mise exec --`):
+Follow [Check a documentation change](https://github.com/wesm/moneyflow/blob/main/docs/README.md#check-a-documentation-change)
+to install mise tools, Playwright Chromium, and the private temporary directory. From the
+repository root, with mise activated (or each command prefixed by `mise exec --`), run:
 
 ```bash
 make web-install
@@ -22,29 +23,33 @@ make docs-serve
 
 | Command | What it does |
 | --- | --- |
-| `make docs-test` | Unit tests for staging, redirects, Markdown copies, `llms.txt` and the checker |
-| `make docs-check` | Lints Markdown, builds the site, then runs the built-site checker |
-| `make docs-browser-test` | Opens the built site in Chromium: homepage lightbox keyboard behavior, the Markdown link, and phone width |
-| `make docs-serve` | Builds, checks, then serves the site |
+| `make docs-test` | Runs unit tests for staging, redirects, Markdown copies, `/llms.txt`, and the built-site checker |
+| `make docs-check` | Lints Markdown, checks arrow lists, builds the site, and runs the built-site checker |
+| `make docs-browser-test` | Opens the built site in Chromium to check homepage lightbox keyboard controls, Markdown links, and phone-width layout |
+| `make docs-serve` | Builds, checks, and serves the site locally |
 
-Preview listens only on `http://127.0.0.1:8000/`. It serves the entire assembled site. It sends
-`.md` files as `text/markdown; charset=utf-8` and `.txt` files as `text/plain; charset=utf-8`,
-so a browser shows them instead of downloading them. Rebuild after changing source; the
-preview does not watch files. `docs/pyproject.toml` and `docs/uv.lock` pin a separate
-documentation environment; it installs no part of the Python application.
+`make docs-serve` listens only on `http://127.0.0.1:8000/` and serves the entire assembled
+site. It sends `.md` files as `text/markdown; charset=utf-8` and `.txt` files as
+`text/plain; charset=utf-8` so browsers display them inline instead of downloading them.
+Rebuild after editing source files because the preview server does not watch for changes.
+`docs/pyproject.toml` and `docs/uv.lock` pin a separate documentation environment that installs
+no part of the Python application.
 
-`docs/site-manifest.json` selects the published files. Its `current` list names the docs pages
-and their stylesheet. Its `static` list names the homepage and its assets under
-`docs/website/`. Its `redirects` map old routes to current pages. The builder stages the
-selected files in ignored `docs/.site-work/`, runs Zensical, and assembles ignored `site/`.
-It removes only those owned output directories before rebuilding. Do not hand-edit them.
-Edit links come from `edit_uri` in `docs/zensical.toml`.
+`docs/site-manifest.json` controls which files publish:
+
+- `current` lists the staged docs pages and their stylesheet.
+- `static` lists the homepage and its assets under `docs/website/`.
+- `redirects` maps retired routes to current pages.
+
+`docs/tools/site.ts` stages the selected files into ignored `docs/.site-work/`, runs Zensical
+with `docs/zensical.toml`, and assembles ignored `site/`. It removes only those owned output
+directories before rebuilding; never hand-edit them. Page edit links come from `edit_uri` in
+`docs/zensical.toml`.
 
 ## Pages for agents
 
-Agents read Markdown more reliably than a themed HTML page, so the build publishes both.
-
-Each current page's Markdown is copied unchanged to its source path under `/docs/`:
+Agents read Markdown more reliably than themed HTML, so the build publishes both. Each
+published docs page's Markdown source is copied unchanged to its source path under `/docs/`:
 
 | HTML page | Markdown copy |
 | --- | --- |
@@ -52,37 +57,39 @@ Each current page's Markdown is copied unchanged to its source path under `/docs
 | `/docs/guide/web/` | `/docs/guide/web.md` |
 | `/docs/architecture/` | `/docs/architecture/index.md` |
 
-A section index keeps its `index.md` name. That way, relative `.md` links inside the copy
-resolve to the other copies, exactly as they do in the repository.
+Section index pages keep their `index.md` name so relative `.md` links inside the copied files
+resolve to other copies exactly as they do in the repository.
 
-Every current docs page links to its copy twice. `docs/overrides/main.html` adds
-`<link rel="alternate" type="text/markdown">` to the page head. `docs/overrides/partials/actions.html`
-adds a visible **View as Markdown** link beside the page title. Both templates derive the
-source path from the page's edit URL.
+Every published docs page links to its Markdown copy in two places: `docs/overrides/main.html`
+adds `<link rel="alternate" type="text/markdown">` to the page head, and
+`docs/overrides/partials/actions.html` adds a visible **View as Markdown** link beside the
+page title. Both templates derive the source path from the page's edit URL.
 
 The build generates `/llms.txt` in the [llmstxt.org](https://llmstxt.org/) format:
 
-- an H1, `Moneyflow`;
-- a blockquote with `site_description` from `docs/zensical.toml`;
-- a paragraph that explains the Markdown copies;
-- one H2 per top-level nav section, listing each page as
+- An H1 heading, `Moneyflow`.
+- A blockquote containing `site_description` from `docs/zensical.toml`.
+- A paragraph explaining the Markdown copies.
+- One H2 heading per top-level navigation section, listing each page as
   `- [Title](https://moneyflow.dev/docs/<path>.md): description`.
 
-The title is the page's H1, and the description is its first paragraph with links reduced to
-their text. The build reads both from the staged page and the nav from `docs/zensical.toml`,
-so the index cannot drift from the docs. The build fails if a nav page is not published or has
-no H1 and opening paragraph. Nested nav sections are listed under their top-level section.
+Each entry's title comes from the page's H1, and its description comes from the opening
+paragraph with links reduced to plain text. The build reads both from the staged page and
+reads navigation from `docs/zensical.toml` so `/llms.txt` cannot drift from the docs. The
+build fails if a navigation page is unpublished or lacks an H1 and opening paragraph. Nested
+navigation sections appear under their top-level section.
 
 ## What the checker enforces
 
-`bun docs/tools/site.ts check` reads the built `site/` and fails on any of these:
+`bun docs/tools/site.ts check` reads the built `site/` directory and fails if any of these
+conditions occur:
 
-- A same-site link, asset, or fragment does not resolve.
-- A page other than a 404 or a redirect lacks the canonical URL for its route.
-- A docs page other than `docs/404.html` has no Markdown copy, no alternate link, or no
-  visible Markdown link, or either link points somewhere other than its copy.
-- `llms.txt` is missing, or one of its links does not resolve to a built file.
-- A Markdown page in the manifest's `current` list is missing from the nav in
+- A same-site link, asset, or fragment anchor does not resolve.
+- A page other than a 404 or redirect lacks the canonical URL for its route.
+- A docs page other than `docs/404.html` lacks its Markdown copy, its alternate link, or its
+  visible Markdown link, or either link points to the wrong target.
+- `/llms.txt` is missing, or one of its links does not resolve to a built file.
+- A Markdown page in `site-manifest.json`'s `current` list is missing from `nav` in
   `docs/zensical.toml`.
 
 Inspect representative pages in a browser too. A passing link checker does not prove that a
@@ -92,65 +99,66 @@ responsive layout or keyboard focus is usable.
 
 The homepage is hand-written HTML in `docs/website/index.html`, styled by
 `docs/website/styles/site.css`. It follows the reader's light or dark system setting. Write it
-for experienced users, in plain language that leads with outcomes. Don't narrate the interface
-key by key. It has, in order:
+for experienced users in plain language that leads with outcomes, without narrating the
+interface key by key. It contains five sections in order:
 
-1. the hero, with the browser capture and the terminal capture;
-2. what you can do;
-3. the three interfaces (browser, terminal, MCP), each with its command and guide, plus links to
-   `/llms.txt` and the agent guide;
-4. the sources, and where each one's committed edits go;
-5. install and demo commands, matching [installation](../getting-started/installation.md).
+1. The hero, with the browser capture.
+2. What you can do.
+3. Ways to use Moneyflow (browser, command line, and AI assistants via MCP), each with its
+   command and guide, plus links to `/llms.txt` and the agent guide.
+4. Data sources, showing where each source's committed edits go.
+5. Install and demo commands, matching [Installation](../getting-started/installation.md).
 
-Keep the skip link, landmarks, alt text, focus outlines, and lightbox keyboard behavior when
-editing it.
+Preserve the skip link, landmarks, alt text, focus outlines, and lightbox keyboard behavior
+when editing the homepage.
 
 ## Real application captures
 
-The homepage uses real application captures, not illustrations. Every site build
-runs `make docs-screenshots`. It builds the current binary, opens `moneyflow tui --demo` in an
-isolated tmux server, and turns its ANSI terminal output into SVG using
-[Freeze](https://github.com/charmbracelet/freeze). The captures keep the application's text,
-colors and layout. Freeze embeds the terminal font. Browser images are high-resolution PNGs
-captured with Playwright from `moneyflow web --demo`, using the existing isolated browser-test
-server helper. Both renderers use generated synthetic transactions and temporary SQLite
-profiles; no live profile or provider is involved.
+The homepage uses real application captures rather than illustrations. Every site build runs
+`make docs-screenshots`, which builds `bin/moneyflow` and runs `docs/tools/capture.ts` with
+Playwright Chromium against `moneyflow web --demo`, using the isolated browser-test server
+helper and generated synthetic transactions in a temporary SQLite profile. No live profile or
+provider is involved.
 
-Each run captures the merchant totals once in the terminal and once in the browser, then quits.
-The lightbox supports keyboard activation, Escape, a Close button and focus restoration.
-Image links still open directly without JavaScript. The original SVG or PNG stays available for
-full-resolution inspection.
+Each run captures the merchant totals view once at `1440x900` (2x scale, dark color scheme) to
+`docs/.screenshots/web-browse.png`, copies it into `site/screenshots/web-browse.png`, and
+exits. The lightbox supports keyboard activation, Escape, a Close button, and focus
+restoration. Image links still open directly without JavaScript, keeping the original PNG
+available for full-resolution inspection.
 
-Capture runs require macOS or Linux (tmux); CI uses Linux. Generated SVGs and PNGs live in ignored
-`docs/.screenshots/` and are copied into `site/screenshots/`. They are rebuilt, not committed.
-If durable assets are kept later, they belong on a separately managed orphan assets branch.
+Generated PNGs live in ignored `docs/.screenshots/` and are rebuilt on every site build rather
+than committed. If durable visual assets are retained later, they belong on a separately
+managed orphan-assets branch.
 
 ## Redirects
 
-Routes from the retired Python documentation, such as `/guide/ynab/`, have static redirect
-pages to the matching page under `/docs/`. `/guide/` redirects to `/docs/`. Each redirect keeps
-a bookmark's query and fragment and offers a fallback link without JavaScript. Add redirects
-to the manifest only with a reviewed destination.
+Routes from the retired Python documentation, such as `/guide/ynab/`, generate static HTML
+redirect pages pointing to their matching routes under `/docs/`, and `/guide/` redirects to
+`/docs/`. Each redirect preserves a bookmark's query string and fragment and offers a fallback
+link without JavaScript. Add redirects to `docs/site-manifest.json` only with a reviewed
+destination.
 
 ## Publication is a separate action
 
-Build CI checks the combined output and uploads it as an artifact. It does not publish. The deploy
-workflow runs after a stable release or by manual dispatch with a stable release tag. It names
-the `documentation-production` environment. An
-environment name alone is not approval protection: repository settings must enforce that policy.
+CI build checks validate the combined output and upload `site/` as an artifact without
+publishing. The deploy workflow (`.github/workflows/docs.yml`) runs after a stable release or
+through manual dispatch with a stable release tag, targeting the `documentation-production`
+GitHub environment. An environment name alone is not approval protection; repository settings
+must enforce required reviewers.
 
 Before the first authorized deployment:
 
 1. Review the built artifact, the install commands, and the transition guide.
 2. Configure and verify required reviewers for `documentation-production` in GitHub.
-3. Disable the old automatic documentation deployment on `stable`. Changing a workflow on
-   `main` does not change the copy on that branch.
-4. Confirm that Pages still uses the intended `gh-pages` output and `moneyflow.dev` domain.
+3. Disable the old automatic documentation deployment on the `stable` branch. Changing a
+   workflow on `main` does not update the copy on `stable`.
+4. Confirm that GitHub Pages still uses the intended `gh-pages` output and `moneyflow.dev`
+   domain.
 5. Dispatch deployment for a published stable Go release tag. The workflow verifies that the
-   tag is annotated and belongs to `main`, and rejects drafts and prereleases.
-   The homepage, docs, `llms.txt` and redirects publish together. Afterward, verify old deep
-   links, search, and a few Markdown copies on the public site.
+   tag is annotated and belongs to `main`, and rejects drafts and prereleases. The homepage,
+   docs, `/llms.txt`, and redirects publish together. Afterward, verify old deep links,
+   search, and Markdown copies on the public site.
 
-Do not interpret a local build, commit or uploaded preview artifact as permission to publish,
-change DNS or release the Go application. The [cutover checklist](cutover.md) remains authoritative
-for release and data-transition gaps.
+Do not interpret a local build, commit, or uploaded preview artifact as permission to publish,
+change DNS, or release the Go application. See [Go cutover](cutover.md) for remaining release
+and data-transition gaps.

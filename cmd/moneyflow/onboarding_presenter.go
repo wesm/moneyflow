@@ -185,12 +185,9 @@ func runCLIOnboarding(
 					command.OutOrStdout(), "Imported %d posted%s %s.\n", imported, scope, word,
 				)
 			}
-			guidance := "Run moneyflow tui or moneyflow web to continue.\n"
+			guidance := "Run moneyflow web to continue.\n"
 			if request.ProviderKind == "ynab" {
-				guidance = fmt.Sprintf(
-					"Run moneyflow tui --profile %s or moneyflow web --profile %s to continue.\n",
-					opened.ID, opened.ID,
-				)
+				guidance = fmt.Sprintf("Run moneyflow web --profile %s to continue.\n", opened.ID)
 			}
 			_, guidanceErr := fmt.Fprint(command.ErrOrStderr(), guidance)
 			return errors.Join(summaryErr, guidanceErr, completed.Close())

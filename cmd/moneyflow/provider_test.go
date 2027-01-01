@@ -26,7 +26,6 @@ import (
 	"github.com/wesm/moneyflow/internal/provider/monarch"
 	"github.com/wesm/moneyflow/internal/store"
 	"github.com/wesm/moneyflow/internal/store/sqlite"
-	"github.com/wesm/moneyflow/internal/tui"
 )
 
 var commandCredentialTime = time.Date(2026, time.August, 15, 22, 30, 0, 0, time.UTC)
@@ -155,7 +154,7 @@ func TestProviderConnectCreatesCurrentSchemaAndBindsPristineProfile(t *testing.T
 	assert.NotContains(t, stdout, "user@example.com")
 	assert.NotContains(t, stdout, "not-a-real-password")
 	assert.Equal(t, "Imported 1 posted transaction.\n", stdout)
-	assert.Contains(t, stderr, "Run moneyflow tui or moneyflow web to continue.\n")
+	assert.Contains(t, stderr, "Run moneyflow web to continue.\n")
 	assert.Equal(t, []bool{false, true, true, true, true}, prompts.secretFlags())
 
 	paths, err := home.ResolveRoot(root, nil, "")
@@ -190,7 +189,7 @@ func TestProviderConnectMonthToDateSeedsPristineProfile(t *testing.T) {
 	)
 	require.NoError(t, err)
 	assert.Equal(t, "Imported 1 posted month-to-date transaction.\n", stdout)
-	assert.Contains(t, stderr, "Run moneyflow tui or moneyflow web to continue.\n")
+	assert.Contains(t, stderr, "Run moneyflow web to continue.\n")
 	assert.Equal(t, "2026-08-01", source.startDate)
 	assert.Equal(t, "2026-08-15", source.endDate)
 }
@@ -427,7 +426,7 @@ func TestProviderConnectRetriesRetainedValidSessionWithoutPrompts(t *testing.T) 
 	)
 	require.NoError(t, err)
 	assert.Equal(t, "Imported 1 posted transaction.\n", stdout)
-	assert.Contains(t, stderr, "Run moneyflow tui or moneyflow web to continue.\n")
+	assert.Contains(t, stderr, "Run moneyflow web to continue.\n")
 	assert.Zero(t, connector.connectCalls)
 	assert.Equal(t, 1, connector.validateCalls)
 	assert.Empty(t, prompts.calls)
@@ -657,58 +656,32 @@ func TestProviderDisconnectDoesNotOpenOrCreateSQLite(t *testing.T) {
 	}
 }
 
-func TestBoundProfileConfiguresProviderForProductionTUIAndWebCommands(t *testing.T) {
-	for _, test := range []struct {
-		name string
-		args []string
-	}{
-		{name: "tui", args: []string{"tui"}},
-		{name: "web", args: []string{"web", "--profile", "Monarch", "--open=false"}},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			root := filepath.Join(t.TempDir(), "profile")
-			t.Setenv("MONEYFLOW_HOME", root)
-			now := time.Date(2026, time.August, 15, 23, 40, 0, 0, time.UTC)
-			bindCommandProfile(t, root, now)
-			saveCommandSession(t, root, testMonarchSession(now, "subscription-example"))
-			configured := false
-			streams := IOStreams{
-				In: strings.NewReader(""), Out: &bytes.Buffer{}, Err: &bytes.Buffer{},
-			}
-			assertConfigured := func(service *app.Service) {
-				for _, capability := range service.Capabilities() {
-					if capability.Action == app.ActionRefreshProvider {
-						configured = capability.Available
-					}
+func TestBoundProfileConfiguresProviderForTheWebCommand(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "profile")
+	t.Setenv("MONEYFLOW_HOME", root)
+	now := time.Date(2026, time.August, 15, 23, 40, 0, 0, time.UTC)
+	bindCommandProfile(t, root, now)
+	saveCommandSession(t, root, testMonarchSession(now, "subscription-example"))
+	configured := false
+	command := newRootCommand(IOStreams{
+		In: strings.NewReader(""), Out: &bytes.Buffer{}, Err: &bytes.Buffer{},
+		RunWeb: func(
+			ctx context.Context, dependencies WebDependencies, _ WebOptions, _ IOStreams,
+		) error {
+			lease, acquireErr := dependencies.Registry.Acquire(ctx, dependencies.PreselectedProfileID)
+			require.NoError(t, acquireErr)
+			for _, capability := range lease.Service().Capabilities() {
+				if capability.Action == app.ActionRefreshProvider {
+					configured = capability.Available
 				}
 			}
-			streams.RunTUI = func(
-				_ context.Context, dependencies tui.ShellDependencies, _ tui.Options, _ IOStreams,
-			) error {
-				require.NotNil(t, dependencies.Preselected)
-				assertConfigured(dependencies.Preselected.Service)
-				return nil
-			}
-			streams.RunWeb = func(
-				ctx context.Context, dependencies WebDependencies, _ WebOptions, _ IOStreams,
-			) error {
-				lease, acquireErr := dependencies.Registry.Acquire(ctx, dependencies.PreselectedProfileID)
-				require.NoError(t, acquireErr)
-				assertConfigured(lease.Service())
-				require.NoError(t, lease.Release())
-				return nil
-			}
+			return lease.Release()
+		},
+	})
+	command.SetArgs([]string{"web", "--profile", "Monarch", "--open=false"})
 
-			command := newRootCommand(streams)
-			args := test.args
-			if test.name == "tui" {
-				args = []string{"tui", "--profile", "Monarch"}
-			}
-			command.SetArgs(args)
-			require.NoError(t, command.Execute())
-			assert.True(t, configured)
-		})
-	}
+	require.NoError(t, command.Execute())
+	assert.True(t, configured)
 }
 
 func TestOpenMonarchCommandBuildsRuntimeWithBoundMoneyInterpretation(t *testing.T) {

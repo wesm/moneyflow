@@ -8,7 +8,7 @@ export interface MerchantScope {
 }
 
 /**
- * The TUI's rule for whole-merchant scope (`merchantEntityScopePossible`): nothing is selected,
+ * The rule for whole-merchant scope: nothing is selected,
  * and either the cursor is on a merchant row or the view is inside a merchant drill.
  *
  * @param projection The displayed view.

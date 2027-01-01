@@ -577,7 +577,7 @@ func (service *Service) applyTransition(
 }
 
 func isServerTransition(definition ActionDefinition) bool {
-	return definition.Web && definition.Implemented &&
+	return definition.Implemented &&
 		(definition.Scope == ScopeAnalytical || definition.Scope == ScopeSelection)
 }
 
@@ -1156,7 +1156,7 @@ func webActionIDs() []ActionID {
 	actions := ReadOnlyActions()
 	result := make([]ActionID, 0, len(actions))
 	for _, action := range actions {
-		if action.Web && action.Implemented {
+		if action.Implemented {
 			result = append(result, action.ID)
 		}
 	}

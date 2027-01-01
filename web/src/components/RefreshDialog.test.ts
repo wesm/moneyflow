@@ -140,11 +140,11 @@ describe('RefreshDialog', () => {
 
   it('follows another interface refresh without a cancel button', async () => {
     const controller = open({ view: 'other' }, { kind: undefined })
-    controller.state.status!.owner_renderer = 'tui'
+    controller.state.status!.owner_renderer = 'cli'
     render(RefreshDialog, { controller })
     const dialog = screen.getByRole('dialog', { name: 'Refreshing from Monarch' })
     expect(dialog.textContent).toContain(
-      'The terminal app (moneyflow tui) is refreshing this profile. Cancel it there.',
+      'A Moneyflow command or MCP client is refreshing this profile. Cancel it there.',
     )
     expect(screen.queryByRole('button', { name: 'Cancel Esc' })).toBeNull()
     await fireEvent.keyDown(window, { key: 'Escape' })

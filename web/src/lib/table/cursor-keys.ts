@@ -1,4 +1,4 @@
-/** A cursor move one of the table's keys asks for, as the TUI binds them. */
+/** A cursor move one of the table's keys asks for. */
 export type CursorMove = 'up' | 'down' | 'home' | 'end' | 'page-up' | 'page-down'
 
 const moves: Record<string, CursorMove> = {

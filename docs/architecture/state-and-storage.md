@@ -1,27 +1,31 @@
 # State, accounting, and storage
 
-Each profile is one SQLite database that holds exact integer money, stable identities, and a
-durable journal of pending edits. This page describes those contracts and the files, locks,
-recovery, and transfer rules around them.
+Read this page to understand how Moneyflow represents exact money, tracks stable identities,
+applies pending edits, coordinates locks and revisions, recovers broken databases, and transfers
+profiles with JSONL. Each profile is one SQLite database that stores committed financial data,
+a durable edit journal, and recovery state.
 
 ## Exact accounting
 
-[Domain money][source-1] carries signed minor units, currency, and scale.
-Parsing is the boundary for converting external numeric representations; aggregation, filtering,
-sorting, replay, and serialization do not use floating-point money. YNAB's milliunits must convert
-exactly to the profile's scale or the import fails. Negative and zero amounts are real values;
-missing money must not become zero.
+[Domain money][source-1] stores signed integer minor units, a currency code, and a decimal
+scale. Parsing converts external numeric text at the boundary and rejects inputs that cannot be
+represented exactly. Aggregation, filtering, sorting, replay, and serialization never use
+floating-point money. YNAB milliunits must convert exactly to the profile's scale, or the
+import fails. Negative and zero amounts are valid values; missing amounts are rejected instead
+of becoming zero.
 
-Keep currency/scale partitions separate when aggregating. Stable ordering and explicit tie-breaks
-make navigation and exports reproducible. The analytics package has no knowledge of SQLite,
-journal storage, credentials, or HTTP.
+Aggregations keep `(currency, scale)` partitions separate. Deterministic ordering and explicit
+tie-breaks keep navigation and exports reproducible. The `internal/analytics` package knows
+nothing about SQLite, journal storage, credentials, or HTTP.
 
 [Query filtering][source-2] is part of the product contract:
 
-- Ordinary TUI/web search is a case-insensitive regular expression over merchant and category.
-- Dates and drills apply to the requested analytical state; drills use stable entity IDs.
-- Hidden-row handling differs between aggregate and detail modes. Do not replace it with an
-  unconditional hide predicate.
+- Ordinary browser view search is a case-insensitive regular expression over merchant and
+  category names.
+- Date ranges and drill-downs ("drills", narrowing a view to one merchant, category, group, or
+  account) apply to the requested analytical state and identify targets by stable entity ID.
+- Hidden-row handling differs between grouped (aggregate) and transaction (detail) views. Do
+  not collapse them into one unconditional filter.
 - The transfer filter has its own predicate; provider-derived hidden state is not a substitute.
 - MCP literal search and Amazon product search are explicit application request variants, not
   changes to ordinary regular-expression search.
@@ -30,166 +34,204 @@ Named behavior tests and query types are authoritative for individual edge cases
 
 ## Committed and effective state
 
-`internal/domain` owns stable entities and typed operations.
-`internal/replay` computes effective state from the committed profile and active journal prefix.
-`internal/app` uses it for projections and mutation validation.
+Moneyflow separates saved data from staged changes:
+
+- **Committed state** is the saved data in the profile's main SQLite tables.
+- The **journal** is the durable, ordered list of staged edits saved in SQLite before you
+  commit.
+- **Effective state** is the snapshot produced by replaying the active journal entries onto
+  committed state.
+- **Projections** are the grouped summaries and transaction lists computed from effective
+  state.
+- **Folding** applies the active journal entries to committed SQLite tables in one atomic
+  transaction.
+
+`internal/domain` defines stable entities and [typed operations][source-4]. `internal/replay`
+computes effective state from committed rows and the active journal prefix (the operations
+before the undo cursor). `internal/app` uses effective state to build projections and validate
+new edits:
 
 ```text
 committed rows + journal operations before cursor = effective snapshot
 ```
 
-The cursor counts active operations; it is not a sequence number. Sequence gaps after rewrites
-are valid. Undo moves the cursor back; redo moves it forward. Appending while behind the journal
-head permanently discards the redo tail. Bulk edits remain one undo unit.
+The journal cursor counts active operations; it is not a sequence number, and sequence gaps
+after journal rewrites are valid. Undo moves the cursor back and redo moves it forward.
+Staging a new edit while the cursor sits behind the journal head permanently discards the redo
+tail (the undone operations ahead of the cursor). Bulk edits remain a single undo unit.
 
-[Operation payloads][source-4] identify stable local targets and carry
-the forward data needed for replay. Transaction-targeted edits retain their resolved IDs; replay
-does not re-run the user's search or selection. Structural operations such as merchant merge
-target an entity and sweep its current membership during replay. That distinction is essential
-when refresh introduces transactions into a pending merge source.
+Operation payloads identify stable local targets and carry the forward data needed for replay.
+Transaction-targeted edits store their resolved local transaction IDs so replay never re-runs
+the user's search or selection. Structural operations, such as merging one merchant into
+another, target an entity and sweep its current membership during replay. That distinction
+matters when a provider refresh introduces new transactions into a pending merge source.
 
-Permitted runtime journal rewrites include redo-tail truncation, Python-compatible double-hide
-cancellation, and provider-refresh rebase. Double-hide cancellation removes applicable pending
-toggle effects, shrinks partial batches, removes empty operations, and adjusts the active cursor.
-It is a revision-checked mutation, not a second compensating undo unit.
+Moneyflow allows three runtime journal rewrites:
 
-Staged transaction deletion removes the row from effective state while remaining undoable. Local
-commit folds the active prefix atomically, discards redo history, and clears pending history.
-The invariant is: freshly loaded committed state equals the effective snapshot before the fold,
-including structural retirement effects. Provider write-back uses a response-adjusted version of
-that invariant described in [providers](providers.md).
+- Truncating the redo tail when a user stages a new edit behind the cursor.
+- Double-hide cancellation (matching Python behavior): toggling hide on pending toggles removes
+  the applicable pending toggle effects, shrinks partial batches, drops empty operations, and
+  adjusts the active cursor. It runs as a revision-checked mutation rather than adding a second
+  compensating undo unit.
+- Provider-refresh rebase, which adjusts staged edits when a remote refresh changes underlying
+  rows.
 
-The profile's `audit.jsonl` retains edit evidence after the journal and
-provider batch are cleared. Store mutations serialize file appends using the SQLite write
-lock. A durable intent precedes provider dispatch or a local fold; separate records describe
-provider responses and completed database commits. The file and database are not one atomic
-transaction. A missing completion marker means unconfirmed completion, not permission to
-retry a remote request. See [the audit log guide](../config/caching.md#where-can-i-inspect-past-edits)
-for inspection and retention.
+Staged transaction deletion removes rows from effective state while remaining undoable. A local
+commit folds the active journal prefix into committed tables atomically, discards redo history,
+and clears pending history. The invariant is that freshly loaded committed state equals the
+pre-fold effective snapshot, including structural entity retirements. Provider write-back uses
+a response-adjusted version of this invariant described in [Providers](providers.md).
 
-## Identity and bookmarks
+The profile's `audit.jsonl` file beside `moneyflow.db` keeps edit evidence after the journal
+and provider write batch clear. Store mutations serialize file appends under the SQLite write
+lock. Moneyflow writes a durable intent record before dispatching to a provider or running a
+local fold, then writes separate records for provider responses and completed database commits.
+The audit file and SQLite database are not one atomic transaction. A missing completion marker
+means completion is unconfirmed, not that it is safe to retry a remote request. See
+[Inspect past edits](../config/caching.md#inspect-past-edits) for inspection and retention.
 
-Transactions, merchants, accounts, categories, and groups have stable local IDs. External provider
-IDs live in separate mappings; labels are not primary keys. Collision allocation preserves distinct
-provider identities rather than silently merging them. Retired IDs are not reused.
+## Stable identities and bookmarks
 
-Known drill identities survive retirement and process restart. Renaming a stable entity keeps its
-drill populated and updates its label. A historically known retired identity gives an ordinary
-empty view. A syntactically valid identity with no profile history gives invalid view. Registry
-entries can outlive pending edits that first exposed an identity; commit is not the only durable
-writer of identity bookkeeping.
+Transactions, merchants, accounts, categories, and groups carry stable local IDs. External
+provider IDs live in separate mapping tables; display labels are never primary keys. Collision
+allocation preserves distinct provider identities instead of silently merging them. Retired IDs
+are never reused.
 
-Deleting an imported transaction retains its external mapping. Reappearance with the same provider
-ID restores the same local ID; a new provider ID receives a new local identity.
+Known drill identities survive entity retirement and process restarts. Renaming a stable entity
+keeps its drill-down view populated and updates its label. A historically known retired
+identity produces an ordinary empty view, while a syntactically valid identity with no history
+in the profile returns an invalid-view error. Identity registry entries can outlive the pending
+edits that first introduced them; committing is not the only durable writer of identity
+bookkeeping.
 
-## Revision and concurrency
+Deleting an imported transaction retains its external mapping. If the provider later returns
+the same external ID, Moneyflow restores the same local ID; a new external ID receives a new
+local ID.
 
-[Profile service][source-5] revalidates the profile revision before
-using cached effective state. Mutation-time expected revision is checked authoritatively inside
-the SQLite write transaction. A cached pre-check is only a fast failure path. Target resolution
-from a snapshot is valid only if that transaction's revision comparison succeeds.
+## Revisions and concurrency
 
-SQLite locking serializes writes; revision checks prevent semantically stale actions. Neither
-replaces the other. Store errors leave the transaction rolled back; report the current revision
-only when it can be read safely. Do not automatically replay a revision conflict or store-busy
-user action later. Selection revalidation is exact: if the full selection cannot be resolved,
-clear it and announce; never apply to an accidental partial subset.
+[Profile service][source-5] revalidates the profile revision before reusing cached effective
+state. Mutation-time `expected_revision` checks run authoritatively inside the SQLite write
+transaction; any pre-check against cached state is only a fast failure path. Target resolution
+computed from a snapshot is valid only if that write transaction's revision check succeeds.
 
-Provider refresh generation, write-batch version, and lease expiry are different counters with
-different purposes. Operational polling/lease maintenance does not invalidate analytical caches
-by incrementing the profile revision.
+SQLite locking serializes writes while revision checks prevent semantically stale actions;
+neither replaces the other. Store errors leave the transaction rolled back and report the
+current revision only when Moneyflow can read it safely. Never automatically replay a user
+action that failed with a revision conflict or store-busy error. Selection revalidation is
+exact: if Moneyflow cannot resolve every selected target, it clears the selection and announces
+the failure rather than applying an edit to an accidental partial subset.
+
+Provider refresh generation, write-batch version, and lease expiry are separate counters with
+separate jobs. Operational polling and lease maintenance never increment the semantic profile
+revision, so they do not invalidate analytical caches.
 
 ## Profiles, files, and recovery
 
-[Profile catalog][source-6] discovers per-profile manifests under
-the catalog root. `MONEYFLOW_HOME` selects that root; the default is `~/.moneyflow`.
-Before creating, locking, or writing anything, `home.ResolveRoot` refuses a root that holds a
-top-level `accounts.json`, `config.yaml`, `credentials.enc`, `merchants.json`, or
-`moneyflow.log`. The retired Python app wrote those files and Go never does. Python also kept
-`profiles/<account-id>/` folders, which would collide with Go's nested profiles.
-New profiles live under `profiles/<opaque-id>/`. A root-level legacy Go database remains in place;
-downstream code receives its root just as it does any other profile. When the root profile gets
-its manifest, it is named after its provider ("Monarch", "YNAB", "SimpleFIN", "Amazon", "Local",
-or "CSV"), with " 2", " 3", and so on when another profile already uses that name. Before then,
-the catalog lists it under that provider name, using "Local" for an unbound database, or as
-"Unknown profile" when its provider cannot be read. A profile created through **Add profile**
-takes the name the user enters.
+[Profile catalog][source-6] discovers per-profile manifests under the catalog root.
+`MONEYFLOW_HOME` selects that root; the default is `~/.moneyflow`. Before creating, locking, or
+writing anything, `home.ResolveRoot` refuses any root that contains a top-level
+`accounts.json`, `config.yaml`, `credentials.enc`, `merchants.json`, or `moneyflow.log`. The
+retired Python app wrote those files and Go never does. Python also stored
+`profiles/<account-id>/` folders that would collide with Go's nested profiles.
 
-`moneyflow profile rename` changes only the manifest's display name; the ID, provider, data, and
-credentials stay. A profile may take another capitalization of its own name. Rename refuses a
-name another profile uses. It fails as busy while another process holds the catalog, or holds the
-profile exclusively, as an import, export, or recovery does. A process that has the profile open
-keeps it open.
+New profiles live under `profiles/<opaque-id>/`. A root-level legacy Go database stays in
+place, and downstream code receives its root directory like any other profile. When that root
+profile receives its manifest, Moneyflow names it after its provider (`Monarch`, `YNAB`,
+`SimpleFIN`, `Amazon`, `Local`, or `CSV`), appending " 2", " 3", and so on when another profile
+already uses that name. Before a manifest exists, the catalog lists it under that provider
+name, using `Local` for an unbound database or `Unknown profile` when its provider cannot be
+read. Profiles created through **Add profile** take the name the user enters.
 
-Selection resolves ID/key first, then a unique normalized display name. Without an explicit choice,
-CLI commands use the sole persistent profile only when exactly one exists. Interactive commands
-provide the selector. Temporary demo/fixture profiles are unregistered and never reuse the default
-financial profile. The web selector's demo lives in a `moneyflow-v2-demo-*` directory under the
-private catalog root, so it needs no private system temporary directory. The web server keeps it
-open, never idle-closes it, and removes it on shutdown. While open, the demo holds a shared
-profile lock on its directory. At start, the web server removes a demo directory only when it
-can take that lock exclusively and the directory is at least 10 minutes old, so a demo left by
-a crashed server goes away and a running or just-created demo stays.
+`moneyflow profile rename` changes only the manifest's display name while keeping the profile
+ID, provider binding, data, and credentials intact. A profile can take a different
+capitalization of its own name, while colliding with another profile's name fails. Rename holds
+an exclusive catalog lock and a shared profile lock, so it fails as busy when another process
+holds the catalog or holds the profile exclusively (such as during import, export, or
+recovery). Running `moneyflow web` and `moneyflow mcp` processes that have the profile open
+keep working.
 
-[Home locks][source-7] are OS advisory locks, not marker-file ownership guesses.
-Acquire catalog before profile lifecycle when both are needed, then the operation-specific lock.
-Import and export are independent operations under lifecycle protection; never acquire catalog
-in reverse order while holding lifecycle. SQLite operation leases serve network workers, not file
-recovery. Their semantics are different from process-death-released advisory locks.
+Profile lookup matches ID or key first, then a unique normalized display name. Without an
+explicit profile choice, non-interactive CLI commands use the sole persistent profile only when
+exactly one exists. Interactive commands show the profile selector.
 
-Canceling a new, pristine profile writes a durable retirement byte to its lifecycle lock file
-before releasing the lock. New lock holders reject retired profiles. This lets Windows close the
-lock file before moving the directory for deletion, without allowing stale commands to reopen it.
-Profile locks never recreate a missing root. If cleanup fails after retirement, discovery hides
-the leftover directory; it does not reopen it or automatically retry deletion.
+Temporary demo and fixture profiles are unregistered and never reuse the default financial
+profile. The web selector's demo lives in a `moneyflow-v2-demo-*` directory under the private
+catalog root, so it does not require a private system temporary directory. The web server keeps
+that demo open, never idle-closes it, and deletes it on shutdown. While open, the demo holds a
+shared profile lock on its directory. At startup, the web server removes a leftover demo
+directory only when it can acquire an exclusive profile lock on it and the directory is at
+least 10 minutes old, so demos left by crashed servers disappear while active or newly created
+demos remain.
 
-SQLite uses STRICT tables, integer money, WAL, bounded busy handling, and `synchronous=FULL`.
-Runtime connections use up to 256 MiB of memory-mapped reads to reduce file-read overhead.
-Integrity checks and durable writes are unchanged. A mapped-file I/O error can terminate the
-process instead of returning a normal read error; see [SQLite's mmap tradeoffs](https://sqlite.org/mmap.html).
-The current schema distinguishes omitted category changes from explicit clearing in durable write items
-and results. Provider transfer restrictions are separate committed facts keyed by local transaction
-or merchant ID. Triggers reject missing owners and clean deleted/retired owners; refresh replaces
-the projection atomically and changes the semantic revision when restriction facts change.
-The database is not encrypted. Credentials are separately encrypted; private-directory and file
-permissions still matter. Use existing `internal/home` helpers for publication and cleanup.
+[Home locks][source-7] use operating-system advisory locks rather than marker files. Always
+acquire locks in order: catalog lock first, then profile lifecycle lock, then the
+operation-specific lock (import or export). Import and export are independent operations under
+lifecycle protection; never acquire the catalog lock while holding a lifecycle lock. SQLite
+operation **leases** (time-bounded rows in SQLite that coordinate background network workers
+across processes) serve network workers, not file recovery. Unlike OS advisory locks, leases
+are not released automatically when a process dies.
 
-[Recovery][source-8] requires exclusive lifecycle ownership.
-The web cache must close its own service before recovery, not contend against its shared lock.
-Recreate backs up the old database and sidecars on the same filesystem, installs a pristine schema,
-and preserves credential/session files. It does not migrate or silently reconnect/import.
+Canceling a newly created, pristine profile writes a durable retirement byte to its lifecycle
+lock file before releasing the lock. New lock holders reject retired profiles. This lets Windows
+close the lock file before moving the directory for deletion without allowing stale commands to
+reopen it. Profile locks never recreate a missing root. If cleanup fails after retirement,
+catalog discovery hides the leftover directory rather than reopening it or automatically
+retrying deletion.
+
+SQLite uses `STRICT` tables, integer money, WAL mode, bounded busy handling, and
+`synchronous=FULL`. Runtime connections allow up to 256 MiB of memory-mapped reads (`mmap`) to
+reduce file-read overhead while leaving integrity checks and durable writes unchanged. A
+mapped-file I/O error can terminate the process instead of returning a normal read error; see
+[SQLite's mmap tradeoffs](https://sqlite.org/mmap.html).
+
+The current schema distinguishes omitted category changes from explicit category clearing in
+durable write items and results. Provider transfer restrictions are stored as separate
+committed facts keyed by local transaction or merchant ID. SQLite triggers reject missing
+owners and clean up deleted or retired owners; refresh replaces these restriction facts
+atomically and increments the semantic revision when they change.
+
+SQLite databases are not application-encrypted. Credentials are encrypted separately, so
+private directory and file permissions remain important. Use the existing `internal/home`
+helpers for atomic publication and cleanup.
+
+[Recovery][source-8] requires exclusive lifecycle ownership. The web server's profile cache
+must close its own service before running recovery instead of contending against its own shared
+lock. **Recreate profile** backs up the old database and its WAL/SHM sidecar files on the same
+filesystem, installs a pristine schema, and preserves credential and session files. It does not
+migrate data or silently reconnect and import.
 
 Recovery markers support idempotent roll-forward. Backup-file presence distinguishes an unmoved
-old main file from a newly installed file. A partially moved database is not silently opened as a
-healthy profile. Newer-schema profiles require a newer application; recovery must not offer to
-erase them as an ordinary incompatibility fix.
+old main database from a newly installed file, so Moneyflow never silently opens a partially
+moved database as a healthy profile. Newer-schema profiles require a newer application;
+recovery never offers to erase them as an ordinary incompatibility fix.
 
-Source and test entry points: [schema installation][source-9],
-[installed SQL][source-10],
-[replay equivalence][source-11], and
-[catalog recovery tests][source-12].
+Source and test entry points: [schema installation][source-9], [profile.sql][source-10],
+[replay equivalence tests][source-11], and [catalog recovery tests][source-12].
 
 ## JSONL profile transfer
 
-[The transfer format][source-13] carries typed saved records in a versioned JSONL document,
-with a header and required record-count footer. Its version describes the interchange contract,
-not a database schema. Exact decimal amounts, minor units, currency, and scale must agree.
-Known drill identities, deletion records, provider lineage, YNAB splits and restrictions,
-and Amazon/CSV source records survive alongside committed entities and transactions.
-The [transition guide](../getting-started/transition.md) owns commands, limits, exclusions,
-and the remaining Python bridge requirements.
+[The transfer format][source-13] carries typed saved records in a versioned JSONL document with
+a header and a required record-count footer. Its format version describes the interchange
+contract, not a database schema version. Exact decimal amounts, minor units, currency, and
+scale must agree. Known drill identities, deletion records, provider lineage, YNAB splits and
+restrictions, and Amazon and CSV source records survive alongside committed entities and
+transactions. See
+[Transfer a Go profile with JSONL](../getting-started/transition.md#transfer-a-go-profile-with-jsonl)
+for commands, limits, exclusions, and remaining Python bridge requirements.
 
-[SQLite transfer][source-14] reads source records and export eligibility in one read transaction.
-The CLI holds an exclusive profile lifecycle lock and uses the read-only, source-compatible
-opener; it does not initialize or repair the source. Active edits, unfinished write batches,
-and unexpired provider-operation leases block export. File publication never replaces an
-existing destination.
+[SQLite transfer][source-14] reads source records and checks export eligibility in one read
+transaction. The CLI holds an exclusive profile lifecycle lock and opens the source with the
+read-only, source-compatible opener, so it never initializes or repairs the source. Active
+pending edits, unfinished write batches, and unexpired provider-operation leases block export.
+File publication never replaces an existing destination file.
 
-Import decodes and validates before reserving a fresh catalog profile. The catalog holds its
-locks while SQLite installs saved state atomically and [the application][source-15] reloads it
-to compare counts and exact totals. Only successful population and verification permit manifest
-publication. Domain identities are preserved, but the catalog ID is new and no credentials,
-journal, or resumable provider work are copied. No network refresh runs during transfer.
+Import decodes and validates the full file before reserving a fresh catalog profile. The
+catalog holds its locks while SQLite installs saved state atomically and
+[the application][source-15] reloads the profile to compare counts and exact per-currency
+totals. Only successful population and verification permit manifest publication. Domain
+identities are preserved, the catalog profile ID is new, and no credentials, journal entries,
+or resumable provider work are copied. No network refresh runs during transfer.
 
 [source-1]: https://github.com/wesm/moneyflow/blob/main/internal/domain/money.go
 [source-2]: https://github.com/wesm/moneyflow/blob/main/internal/analytics/filter.go

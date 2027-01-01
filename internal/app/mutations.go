@@ -49,7 +49,7 @@ type MutationRequest struct {
 	Action           ActionID
 	ExpectedRevision uint64
 	// OmitProjection lets non-rendering adapters receive the authoritative mutation result without
-	// paying to rebuild a view they already previewed. TUI and web leave it false.
+	// paying to rebuild a view they already previewed. The browser leaves it false.
 	OmitProjection bool
 	State          ViewState
 	Selection      SelectionValue

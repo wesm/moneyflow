@@ -45,7 +45,7 @@ func TestProviderWriteStatusReportsASessionItCouldNotInspect(t *testing.T) {
 		ExpectedRevision: mutated.Revision, ReviewedRevision: mutated.Revision,
 		ExpectedGeneration: providerState.Refresh.Generation,
 		Lease: store.ProviderOperationLease{
-			OwnerID: "write-owner", Renderer: "tui", Kind: store.ProviderOperationWrite,
+			OwnerID: "write-owner", Renderer: "cli", Kind: store.ProviderOperationWrite,
 			ExpiresAt: now.Add(time.Minute),
 		},
 		ProposedBatchID: "batch-a", ProposedItemIDs: []string{"item-a"},

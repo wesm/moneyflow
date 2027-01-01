@@ -1,27 +1,31 @@
 # Paths and web access
 
-Choose where Moneyflow keeps its profiles and how the browser application is reached. Profiles
-live in `~/.moneyflow`; set `MONEYFLOW_HOME` to use another directory, separate from any Python
-Moneyflow data.
-Use `--profile` with an exact name or profile ID to bypass the selector. See
-[storage](caching.md) for the directory layout and backups, and the
-[command reference](../reference/cli.md#moneyflow-web) for every `web` flag.
+Choose where Moneyflow stores your profiles and how to expose `moneyflow web` safely over a
+private network.
 
-## Serve the browser application
+## Data directory
+
+Profiles live in `~/.moneyflow`. Set `MONEYFLOW_HOME` to store them in another directory,
+separate from any Python Moneyflow data. Pass `--profile NAME_OR_ID` to bypass the profile
+selector. See [Profiles, storage, and refresh](caching.md) for the folder layout and backups,
+and [Command reference](../reference/cli.md#moneyflow-web) for every `moneyflow web` flag.
+
+## Serve `moneyflow web` over a private network
 
 ```bash
 moneyflow web --open=false
 ```
 
-The default listener is `127.0.0.1:8080`. The web application has no built-in user
-authentication, and a non-loopback `--listen` address prints a warning at startup. For access
-from another machine, restrict the network or put an authenticated TLS reverse proxy in front of
-it. Do not expose it directly to the public Internet.
+By default, `moneyflow web` listens on `127.0.0.1:8080`. It has no built-in user login, and
+binding a non-loopback `--listen` address prints a warning at startup. To reach Moneyflow from
+another machine, restrict access at the network layer (such as a private VPN) or place an
+authenticated TLS reverse proxy in front of it. Never expose it directly to the public internet.
 
-For a path-preserving Caddy mount:
+Example path-preserving reverse proxy with Caddy:
 
 ```bash
-moneyflow web --open=false --listen 127.0.0.1:8080 --base-path /moneyflow/ --external-url https://moneyflow.example.invalid/moneyflow/
+moneyflow web --open=false --listen 127.0.0.1:8080 \
+  --base-path /moneyflow/ --external-url https://moneyflow.example.invalid/moneyflow/
 ```
 
 ```caddyfile
@@ -32,16 +36,16 @@ moneyflow.example.invalid {
 }
 ```
 
-Replace the example host. Configure authentication or network access controls separately.
-Preserve the full path; do not use a proxy rule that strips `/moneyflow/`. With
-`--external-url`, mutations must use that canonical origin. Direct listener reads remain
-available for diagnostics.
+Replace the example hostname and configure authentication or network controls separately.
+Preserve the full `/moneyflow/` prefix; do not strip it. When `--external-url` is set,
+mutations are accepted only from that canonical origin (direct loopback reads remain available
+for diagnostics).
 
-Omit query strings from proxy access logs: URLs can contain financial search and filter values.
-[MCP HTTP](../guide/mcp.md#authenticated-http) has separate bearer-token and loopback
-requirements.
+Omit query strings from proxy access logs: Moneyflow URLs carry search and filter parameters
+that may contain financial terms. For MCP over HTTP, see
+[Authenticated HTTP](../guide/mcp.md#authenticated-http).
 
-## What configuration is not carried forward?
+## Python configuration files
 
-Go does not read Python's category YAML, encrypted cache, or default-provider settings. Use the
-profile selector and the [transition guide](../getting-started/transition.md).
+Go Moneyflow does not read Python's `config.yaml`, category YAML files, encrypted cache, or
+default-provider settings. See [Moving from Python to Go](../getting-started/transition.md).

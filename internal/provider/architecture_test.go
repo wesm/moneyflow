@@ -60,7 +60,7 @@ func TestCredentialVaultAndYNABDependencyBoundaries(t *testing.T) {
 		return !importsPackageTree(imported, "github.com/wesm/moneyflow/internal/provider")
 	})
 	assertNoInternalImport(t, filepath.Join(providerDir, "ynab"), func(_ string, imported string) bool {
-		for _, forbidden := range []string{"store", "api", "tui", "web", "mcp"} {
+		for _, forbidden := range []string{"store", "api", "web", "mcp"} {
 			if importsPackageTree(imported, "github.com/wesm/moneyflow/internal/"+forbidden) {
 				return false
 			}
@@ -135,7 +135,7 @@ func TestRenderersAndWritePlannerDoNotDependOnMonarchOrSQLite(t *testing.T) {
 	require.True(t, ok)
 	providerDir := filepath.Dir(filename)
 	internalDir := filepath.Dir(providerDir)
-	for _, directory := range []string{"api", "tui", "web"} {
+	for _, directory := range []string{"api", "web"} {
 		assertNoInternalImport(t, filepath.Join(internalDir, directory), func(_ string, imported string) bool {
 			return !importsPackageTree(imported, "github.com/wesm/moneyflow/internal/provider/monarch")
 		})
@@ -172,7 +172,7 @@ func TestExporterDependencyBoundary(t *testing.T) {
 	assertNoInternalImport(t, filepath.Join(internalDir, "app"), func(_ string, imported string) bool {
 		return !importsPackageTree(imported, "github.com/wesm/moneyflow/internal/exporter")
 	})
-	for _, directory := range []string{"api", "tui"} {
+	for _, directory := range []string{"api"} {
 		assertNoInternalImport(t, filepath.Join(internalDir, directory), func(_ string, imported string) bool {
 			return imported != "modernc.org/sqlite" &&
 				!importsPackageTree(imported, "github.com/parquet-go/parquet-go")

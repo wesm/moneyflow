@@ -116,7 +116,7 @@ func TestRefreshLeaseExpiryRecoveryAndOperationalWritesPreserveVersions(t *testi
 	ctx := context.Background()
 	now := time.Date(2026, time.August, 15, 16, 0, 0, 0, time.UTC)
 	first := store.RefreshLease{
-		OwnerID: "instance-a", Renderer: "tui", ExpiresAt: now.Add(time.Minute),
+		OwnerID: "instance-a", Renderer: "cli", ExpiresAt: now.Add(time.Minute),
 	}
 
 	current, acquired, err := profile.AcquireRefreshLease(ctx, first, now)
@@ -211,7 +211,7 @@ func TestExpiredLeaseOwnerCannotOverwriteSuccessorStatus(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, profile.Close()) })
 	ctx := context.Background()
 	now := time.Date(2026, time.August, 15, 16, 0, 0, 0, time.UTC)
-	former := store.RefreshLease{OwnerID: "former", Renderer: "tui", ExpiresAt: now.Add(time.Minute)}
+	former := store.RefreshLease{OwnerID: "former", Renderer: "cli", ExpiresAt: now.Add(time.Minute)}
 	_, acquired, err := profile.AcquireRefreshLease(ctx, former, now)
 	require.NoError(t, err)
 	require.True(t, acquired)

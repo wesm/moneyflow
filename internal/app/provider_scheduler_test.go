@@ -387,14 +387,14 @@ func TestProviderStatusReportsOnlyALiveRefreshLeaseAsRunning(t *testing.T) {
 	assert.False(t, status.Refreshing, "a finished refresh released its lease")
 
 	_, acquired, err := handle.AcquireRefreshLease(ctx, store.RefreshLease{
-		OwnerID: "instance-terminal", Renderer: "tui", ExpiresAt: now.Add(time.Minute),
+		OwnerID: "instance-terminal", Renderer: "cli", ExpiresAt: now.Add(time.Minute),
 	}, now)
 	require.NoError(t, err)
 	require.True(t, acquired)
 	status, err = service.ProviderStatus(ctx)
 	require.NoError(t, err)
 	assert.True(t, status.Refreshing)
-	assert.Equal(t, "tui", status.OwnerRenderer)
+	assert.Equal(t, "cli", status.OwnerRenderer)
 
 	clock = now.Add(2 * time.Minute)
 	status, err = service.ProviderStatus(ctx)

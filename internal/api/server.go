@@ -781,10 +781,9 @@ func invalidOperationReason(code app.AppErrorCode, err error) string {
 	return string(reason)
 }
 
-// providerRefreshTimeoutDetail names the limit and the one interface without it.
+// providerRefreshTimeoutDetail names the limit a refresh ran into.
 var providerRefreshTimeoutDetail = fmt.Sprintf(
-	"The refresh did not finish within %d minutes, so Moneyflow stopped it. No data changed. "+
-		"Try again, or refresh in the terminal app (moneyflow tui), which has no time limit.",
+	"The refresh did not finish within %d minutes, so Moneyflow stopped it. No data changed. Try again.",
 	int(ProviderRefreshTimeout.Minutes()),
 )
 

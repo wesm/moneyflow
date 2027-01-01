@@ -231,11 +231,10 @@ jobs:
           test ! -e internal/web/dist/.moneyflow-production.json
           module="$(go list -m)"
           deps="$(go list -e -deps -f '{{.ImportPath}}' .)"
-          forbidden="$(grep -E -e '^charm\.land/' -e '^github\.com/spf13/cobra(/|$)' \
-            -e "^$module/cmd/" -e "^$module/internal/(tui|web)(/|\$)" <<<"$deps" || true)"
+          forbidden="$(grep -E -e '^github\.com/spf13/cobra(/|$)' \
+            -e "^$module/cmd/" -e "^$module/internal/web(/|\$)" <<<"$deps" || true)"
           if [ -n "$forbidden" ]; then
-            echo "The root package must not depend on the terminal UI, the CLI" \
-              "or the web application."
+            echo "The root package must not depend on the CLI or the web application."
             echo "It depends on:"
             echo "$forbidden"
             exit 1

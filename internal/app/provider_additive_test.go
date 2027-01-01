@@ -28,7 +28,7 @@ func TestSimpleFINAdmissionReloadsStateUnderOwnership(t *testing.T) {
 	_, profile := newProviderRefreshService(t)
 	now := time.Date(2026, 9, 19, 12, 0, 0, 0, time.UTC)
 	wrapper := &simpleFINAdmissionProfile{Profile: profile, beforeAcquire: func() {
-		_, acquired, err := profile.AcquireRefreshLease(t.Context(), store.RefreshLease{OwnerID: "other", Renderer: "tui", ExpiresAt: now.Add(time.Minute)}, now)
+		_, acquired, err := profile.AcquireRefreshLease(t.Context(), store.RefreshLease{OwnerID: "other", Renderer: "cli", ExpiresAt: now.Add(time.Minute)}, now)
 		require.NoError(t, err)
 		require.True(t, acquired)
 		require.NoError(t, profile.RecordRefreshAttempt(t.Context(), "other", now, now.Add(time.Hour)))
@@ -222,7 +222,7 @@ func configureSimpleFIN(t *testing.T, service *app.Service, source provider.Read
 	t.Helper()
 	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 		ReadSource: source, Provider: "simplefin", Currency: "USD", Scale: 2,
-		Renderer: "tui", InstanceID: "simplefin-test", Now: func() time.Time { return *now },
+		Renderer: "cli", InstanceID: "simplefin-test", Now: func() time.Time { return *now },
 	}))
 }
 

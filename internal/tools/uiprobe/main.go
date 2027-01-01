@@ -1,4 +1,4 @@
-// Command uiprobe records and replays isolated synthetic service and TUI scenarios.
+// Command uiprobe records and replays isolated synthetic service scenarios.
 package main
 
 import (
@@ -17,7 +17,6 @@ import (
 	"github.com/wesm/moneyflow/internal/home"
 	"github.com/wesm/moneyflow/internal/uitest"
 	scenario "github.com/wesm/moneyflow/internal/uitest/runtime"
-	"github.com/wesm/moneyflow/internal/uitest/tuidriver"
 )
 
 func main() {
@@ -29,7 +28,6 @@ func main() {
 
 func run(ctx context.Context, args []string, output io.Writer) error {
 	flags := flag.NewFlagSet("uiprobe", flag.ContinueOnError)
-	layer := flags.String("layer", "service", "service or tui")
 	seed := flags.Uint64("seed", 1, "campaign seed")
 	steps := flags.Int("steps", 12, "generated service history size (1–32)")
 	artifacts := flags.String("artifacts", ".cache/ui-harness", "parent directory for a new private run")
@@ -38,8 +36,8 @@ func run(ctx context.Context, args []string, output io.Writer) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || (*layer != "service" && *layer != "tui") || *steps < 1 || *steps > 32 {
-		return errors.New("invalid layer, steps, or trailing arguments")
+	if flags.NArg() != 0 || *steps < 1 || *steps > 32 {
+		return errors.New("invalid steps or trailing arguments")
 	}
 	var actions []scenario.Action
 	if *replay != "" {
@@ -51,8 +49,6 @@ func run(ctx context.Context, args []string, output io.Writer) error {
 		if closeErr := file.Close(); err != nil || closeErr != nil {
 			return errors.Join(err, closeErr)
 		}
-	} else if *layer == "tui" {
-		actions = tuidriver.Campaign(*seed)
 	} else {
 		random := rand.New(rand.NewPCG(*seed, 0)) // #nosec G404 -- reproducible synthetic action generation, not a secret.
 		input := make([]byte, *steps)
@@ -68,7 +64,7 @@ func run(ctx context.Context, args []string, output io.Writer) error {
 	if err := home.EnsurePrivateDirectory(artifactRoot); err != nil {
 		return err
 	}
-	root, err := os.MkdirTemp(artifactRoot, *layer+"-")
+	root, err := os.MkdirTemp(artifactRoot, "service-")
 	if err != nil {
 		return err
 	}
@@ -76,7 +72,7 @@ func run(ctx context.Context, args []string, output io.Writer) error {
 	if err != nil {
 		return err
 	}
-	metadata := map[string]any{"fixture": "editing-v1", "layer": *layer, "seed": *seed, "logical_time": uitest.Fixture().ObservedAt, "wall_time": time.Now().UTC(), "timezone": time.Local.String(), "go": runtime.Version(), "os": runtime.GOOS, "arch": runtime.GOARCH}
+	metadata := map[string]any{"fixture": "editing-v1", "seed": *seed, "logical_time": uitest.Fixture().ObservedAt, "wall_time": time.Now().UTC(), "timezone": time.Local.String(), "go": runtime.Version(), "os": runtime.GOOS, "arch": runtime.GOARCH}
 	data, err := json.MarshalIndent(metadata, "", "  ")
 	if err != nil {
 		return err
@@ -84,14 +80,10 @@ func run(ctx context.Context, args []string, output io.Writer) error {
 	if err = home.WritePrivateFile(filepath.Join(root, "run.json"), data); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(output, "Artifacts: %s\nReplay: go run ./internal/tools/uiprobe --layer %s --replay %q\n", root, *layer, filepath.Join(root, "actions.jsonl"))
-	execute := scenario.Execute
-	if *layer == "tui" {
-		execute = tuidriver.Execute
-	}
+	_, _ = fmt.Fprintf(output, "Artifacts: %s\nReplay: go run ./internal/tools/uiprobe --replay %q\n", root, filepath.Join(root, "actions.jsonl"))
 	bounded, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	err = execute(bounded, root, actions)
+	err = scenario.Execute(bounded, root, actions)
 	var failure *scenario.Failure
 	if *reduce && errors.As(err, &failure) {
 		if failure.Kind == "targets" || failure.Kind == "snapshot-budget" || failure.Kind == "committed-rows" || failure.Kind == "pending-count" {
@@ -100,7 +92,7 @@ func run(ctx context.Context, args []string, output io.Writer) error {
 				if createErr != nil {
 					return createErr
 				}
-				return execute(bounded, candidateRoot, candidate)
+				return scenario.Execute(bounded, candidateRoot, candidate)
 			})
 			if reduceErr == nil {
 				reduceErr = scenario.WriteActions(filepath.Join(root, "reduced.jsonl"), reduced)

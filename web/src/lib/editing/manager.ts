@@ -189,11 +189,11 @@ export function stepChoices(
   return managerChoices(catalog, kind).filter((choice) => choice.id !== step.source?.id)
 }
 
-/** The TUI's message for a name that another entry already uses. */
+/** The message for a name that another entry already uses. */
 export const LABEL_TAKEN = 'That label already exists; use merge instead.'
 
 /**
- * Why a new or renamed entry's name cannot be staged, or `''`. Like the TUI, a name that another
+ * Why a new or renamed entry's name cannot be staged, or `''`. A name that another
  * entry already uses, ignoring case and surrounding space, needs a merge instead. The entry being
  * renamed may keep its own name in another case.
  *

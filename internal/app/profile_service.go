@@ -74,24 +74,6 @@ func (service *Service) ProfileKind() string {
 	return service.profileKind
 }
 
-// AmazonSettings returns the immutable money settings for an Amazon profile.
-func (service *Service) AmazonSettings(_ context.Context) (*store.AmazonSettings, error) {
-	service.mu.RLock()
-	defer service.mu.RUnlock()
-	revision := uint64(0)
-	if service.snapshot != nil {
-		revision = service.snapshot.Revision
-	}
-	if service.profile == nil {
-		return nil, newAppError(AppInvalidOperation, revision, errors.New("amazon settings require a durable profile"))
-	}
-	if service.amazonSettings == nil {
-		return nil, newAppError(AppInvalidOperation, revision, errors.New("amazon settings are unavailable"))
-	}
-	settings := *service.amazonSettings
-	return &settings, nil
-}
-
 // Refresh checks the cheap revision row before replacing the complete immutable cache.
 func (service *Service) Refresh(ctx context.Context) (bool, error) {
 	service.interactions.Lock()

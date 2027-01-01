@@ -11,7 +11,6 @@ export function providerLabel(kind: string | undefined): string {
 
 /** Who runs a refresh this tab did not start, from the interface that holds the lease. */
 export function refreshOwner(renderer: string | undefined): string {
-  if (renderer === 'tui') return 'The terminal app (moneyflow tui)'
   // MCP servers hold leases as command-line processes.
   if (renderer === 'cli') return 'A Moneyflow command or MCP client'
   if (renderer === 'web') return 'Another browser tab or window'

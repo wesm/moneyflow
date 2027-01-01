@@ -611,7 +611,7 @@ func TestProviderRefreshConcurrentLeaseAllowsOneNetworkFetch(t *testing.T) {
 		Manual: true, State: app.DefaultViewState(), Selection: app.EmptySelection(),
 	})
 	assertProviderAppCode(t, err, provider.CodeRefreshInProgress)
-	assert.Equal(t, "tui", blocked.Status.OwnerRenderer)
+	assert.Equal(t, "cli", blocked.Status.OwnerRenderer)
 	assert.Equal(t, "instance-a", blocked.Status.OwnerInstanceID)
 	close(release)
 	require.NoError(t, <-firstResult)
@@ -645,7 +645,7 @@ func TestProviderRefreshHeartbeatRenewsWithoutProgressAndCancelsOnLeaseLoss(t *t
 		})
 		require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 			ReadSource: source, Provider: "monarch", Currency: "USD", Scale: 2,
-			Renderer: "tui", InstanceID: "instance-a",
+			Renderer: "cli", InstanceID: "instance-a",
 			Now: clock, Random: &incrementingReader{}, LeaseDuration: 90 * time.Millisecond,
 			HeartbeatInterval: 15 * time.Millisecond,
 		}))
@@ -704,7 +704,7 @@ func TestProviderRefreshHeartbeatRenewsWithoutProgressAndCancelsOnLeaseLoss(t *t
 		})
 		require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 			ReadSource: source, Provider: "monarch", Currency: "USD", Scale: 2,
-			Renderer: "tui", InstanceID: "instance-a",
+			Renderer: "cli", InstanceID: "instance-a",
 			Now: time.Now, Random: &incrementingReader{}, LeaseDuration: 90 * time.Millisecond,
 			HeartbeatInterval: 15 * time.Millisecond,
 		}))
@@ -806,7 +806,7 @@ func configureProviderRefreshService(
 	clock := func() time.Time { return now }
 	runtime := app.ProviderRuntime{
 		ReadSource: source, Provider: "monarch", Currency: "USD", Scale: 2,
-		Renderer: "tui", InstanceID: instanceID,
+		Renderer: "cli", InstanceID: instanceID,
 		Now: clock, Random: &incrementingReader{},
 	}
 	if writeSource, ok := source.(provider.WriterSource); ok {

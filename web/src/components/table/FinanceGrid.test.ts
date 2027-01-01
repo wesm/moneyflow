@@ -1287,7 +1287,7 @@ describe('FinanceGrid', () => {
       expect(events.onshow).not.toHaveBeenCalled()
     })
 
-    it('moves the cursor with the TUI keys, paging by the rows on screen', async () => {
+    it('moves the cursor with its keys, paging by the rows on screen', async () => {
       const events = callbacks()
       // Rows 100 to 119 show below the header, with the cursor on row 105.
       render(FinanceGrid, {

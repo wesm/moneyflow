@@ -72,7 +72,7 @@ func inAnotherProcess(
 	t.Helper()
 	entry, err := instance.lookup(t.Context(), acme)
 	require.NoError(t, err)
-	run, err := uitestruntime.OpenProfile(t.Context(), entry.ProfilePaths(), providerRoot, "tui")
+	run, err := uitestruntime.OpenProfile(t.Context(), entry.ProfilePaths(), providerRoot, "cli")
 	require.NoError(t, err)
 	require.NoError(t, errors.Join(drive(t.Context(), run), run.Close()))
 }

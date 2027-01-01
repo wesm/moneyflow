@@ -57,7 +57,7 @@ func (c *Coordinator) Start(ctx context.Context, request StartRequest) (Snapshot
 	if err := ctx.Err(); err != nil {
 		return Snapshot{}, err
 	}
-	if !profilecatalog.ValidProfileID(request.ProfileID) || (request.Renderer != "cli" && request.Renderer != "tui" && request.Renderer != "web") {
+	if !profilecatalog.ValidProfileID(request.ProfileID) || (request.Renderer != "cli" && request.Renderer != "web") {
 		return Snapshot{}, &Error{Code: "input_invalid"}
 	}
 	c.mu.Lock()

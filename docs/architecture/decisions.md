@@ -1,57 +1,59 @@
 # Architecture decisions
 
-Each row names a design decision, the reason for it, and the page that owns its contract and
-limitations.
+This page lists the key design choices in Go Moneyflow, the reason for each choice, and the
+page that owns its contract and limitations.
 
-| Decision | Reason and current home |
+| Decision | Reason and owning page |
 | --- | --- |
-| Ordinary Go accounting with integer money | Portability and exact arithmetic without a dataframe engine; [state](state-and-storage.md) |
-| One application service under the browser, TUI, and MCP | The three interfaces must agree without duplicating business logic; [interfaces](interfaces.md) |
-| SQLite committed state plus durable journal | Undo is replay, edits survive restart, local commit folds atomically; [storage](state-and-storage.md) |
-| Stable entities and external mappings | Labels can change; retirements and bookmarks must remain meaningful; [identity](state-and-storage.md) |
-| Full Monarch/YNAB reconciliation | Complete snapshots give a coherent basis for refresh; [providers](providers.md) |
-| Revision/generation checks plus leases | Locks serialize storage; semantic checks reject stale work; [providers](providers.md) |
-| Explicit `tui` and `web` commands | Each interface is a sibling command with normal Cobra help; [commands](interfaces.md) |
-| Filesystem catalog and shared onboarding | Recover/select/connect without Cobra-only credential logic; [interfaces](interfaces.md) |
-| Durable remote batches and partial results | A restart must not lose knowledge of applied writes; [write-back](providers.md) |
-| Staged deletion and exact duplicate matching | Destructive changes belong behind review, not immediate side effects; [state](state-and-storage.md) |
-| Committed export | Export truth is explicit even when the visible view contains pending edits; [export](providers.md) |
-| Amazon data in the ordinary profile model | Avoid a parallel database and preserve edits through deterministic reimport; [Amazon](providers.md) |
-| MCP stages, then explicitly commits | Tools use durable application machinery, not direct remote writes; [MCP](interfaces.md) |
-| YNAB coherent reads before writes | Exact milliunits and retained split facts support consistent imports; [YNAB](providers.md) |
-| YNAB writes reuse durable batches | Fresh minimal updates preserve approval and unrelated facts; exact payee IDs avoid name ambiguity; [YNAB](providers.md) |
-| Additive SimpleFIN import | Limited feed history cannot establish deletion; preserve saved rows and local edits; [SimpleFIN](providers.md#simplefin) |
-| JSONL into fresh profiles, no database migrations | Preserve committed data without rewriting the source database; [transition](../getting-started/transition.md) |
-| Source claims and sticky local CSV overrides | Corrected exports can retire obsolete rows without erasing user edits or resurrecting deletions; [CSV](providers.md#bank-csv-import) |
-| One current Go site and a frozen Python archive | Readers need instructions for the application they installed; [publishing](website.md) |
-| One currency per web view, with no conversion | Sums stay exact; mixing currencies would need exchange rates that Moneyflow does not keep; [web](../guide/web.md#more-than-one-currency) |
-| Charts read committed insights through one `Service.Insights` | The web and MCP get the same chart data, and pending edits never move a chart before commit; [interfaces](interfaces.md#web) |
-| Hand-written charts instead of a chart library | LayerChart and its d3 dependencies shipped about 116 KB brotli of lazy chunks, more than the rest of the app, when measured before the redesign; [interfaces](interfaces.md#web) |
-| One embeddable Go package beside the CLI | A host program gets the same API, MCP tools, and refresh schedule without running a second process; [embedding](interfaces.md#embed-moneyflow-in-another-program) |
+| Exact integer money in plain Go | Keeps builds portable and arithmetic exact without a dataframe engine; [State and storage](state-and-storage.md) |
+| One shared application service (`internal/app.Service`) | Ensures the browser, MCP, and CLI enforce the same accounting, validation, and provider rules without duplicating business logic; [Interfaces](interfaces.md) |
+| SQLite committed state plus a durable edit journal | Makes undo work by replaying pending edits, lets pending edits survive restarts, and lets local commits apply in one atomic transaction; [State and storage](state-and-storage.md) |
+| Stable local entity IDs and external provider mappings | Allows display labels to change while retired entities and saved drill-down views stay coherent; [State and storage](state-and-storage.md) |
+| Complete or windowed snapshot reconciliation for Monarch and YNAB | Gives refresh a coherent snapshot of provider state; [Providers](providers.md) |
+| Revision and generation checks alongside OS locks and leases | Locks serialize storage access while semantic counters reject stale work; [Providers](providers.md) |
+| Explicit subcommands (`web`, `mcp`, `profile`, `provider`) | Gives each interface and administrative task a sibling Cobra command with standard `--help`; [Interfaces](interfaces.md) |
+| Filesystem profile catalog and shared onboarding coordinator | Runs discovery, recovery, and provider setup across the browser and CLI without Cobra-only credential logic; [Interfaces](interfaces.md) |
+| Durable remote write batches with per-item results | Prevents a restart from losing track of writes the provider already accepted; [Providers](providers.md) |
+| Staged deletion and exact duplicate matching | Keeps destructive changes behind explicit review instead of immediate side effects; [State and storage](state-and-storage.md) |
+| Committed-only exports | Makes exported files unambiguously reflect committed state even when the current view shows pending edits; [Providers](providers.md) |
+| Amazon data stored in the ordinary profile model | Avoids a parallel database and preserves local edits through deterministic reimport; [Providers](providers.md) |
+| MCP stages edits before explicit commit | Routes AI assistants through the same review journal and durable write machinery as the browser, never direct remote writes; [Interfaces](interfaces.md) |
+| YNAB coherent snapshot reads before writes | Keeps exact milliunits and retained split facts consistent across imports; [Providers](providers.md) |
+| YNAB writes reuse durable batches | Sends fresh minimal `PUT` updates that preserve approval status and unrelated fields, and uses exact payee IDs to avoid payee-name ambiguity; [Providers](providers.md) |
+| Additive SimpleFIN import | Preserves saved rows and local edits because limited feed history cannot establish deletion; [Providers](providers.md#simplefin) |
+| JSONL transfer into fresh profiles, with no database migrations | Preserves committed data without rewriting the source database in place; [Moving from Python to Go](../getting-started/transition.md) |
+| Source claims and sticky local CSV overrides | Lets corrected bank exports retire obsolete unedited rows without erasing user edits or resurrecting deletions; [Providers](providers.md#bank-csv-import) |
+| One current Go site and a frozen Python archive | Gives readers instructions that match the application they installed; [Website and publishing](website.md) |
+| One currency per web view, with no currency conversion | Keeps totals exact because mixing currencies would require exchange rates Moneyflow does not store; [Web interface](../guide/web.md#multiple-currencies) |
+| Charts read committed insights through one `Service.Insights` method | Keeps browser charts and MCP `get_insights` aligned, and prevents pending edits from shifting charts before commit; [Interfaces](interfaces.md#web) |
+| Hand-written Svelte charts instead of a chart library | LayerChart and its d3 dependencies shipped about 116 KB brotli of lazy chunks, more than the rest of the app, when measured before the redesign; [Interfaces](interfaces.md#web) |
+| One embeddable root Go package beside the CLI | Lets a Go host program run the same HTTP API, MCP tools, and refresh schedule without spawning a second process; [Embedding Moneyflow](../development/embedding.md) |
 
 ## Deliberate differences from Python
 
-Exact accounting and keyboard-driven refinement remain product contracts. The
-[verification guide](verification.md) describes their behavior coverage.
+Exact accounting and keyboard-driven cleanup remain product contracts. See
+[Verification](verification.md) for their behavioral coverage.
 
-Go deliberately adds or changes:
+Go deliberately adds or changes these behaviors:
 
-- Redo, and uniformly staged taxonomy operations.
-- Durable pending edits instead of unsaved-data quit warnings.
+- Redo support, and uniformly staged category and category-group operations.
+- Durable pending edits that survive restarts instead of unsaved-data quit warnings.
 - Staged transaction deletion.
-- Stable-identity rename and bookmark behavior.
-- Durable partial provider results.
-- Help text that describes the operations actually available.
-- Monarch collision allocations that keep provider IDs distinct.
+- Stable-identity renames and persistent drill-down bookmarks.
+- Durable partial provider write results.
+- Help text that describes only the operations actually available for the current view and
+  provider.
+- Monarch case-collision allocations that keep distinct provider merchant IDs separate.
 - Point-in-time Amazon taxonomy cloning, atomic validation of active rows on import, and the
-  15-unit fuzzy-match minimum from Python's code.
-- An MCP server that defaults to read-only, stages writes, uses exact money strings, and offers
-  explicit commit and batch controls.
+  15-unit fuzzy-match minimum carried over from Python's code.
+- An MCP server that defaults to read-only, stages writes, returns exact money strings, and
+  exposes explicit commit and batch controls.
 
-These choices are documented where they run, not collected as release notes.
+These choices are documented where they run rather than collected as release notes.
 
 ## Runtime activation
 
-The YNAB writer runs in the TUI and the browser. MCP's explicit `--unlock` uses the controlling
-terminal and keeps runtime activation separate from write authorization and network operations.
-Synthetic request-preservation tests do not replace separately authorized live writes.
+The YNAB writer runs in the browser after you unlock the vault in the profile selector. In MCP,
+explicit `--unlock` prompts on the controlling terminal and keeps runtime activation separate
+from write authorization (`--allow-write`) and network operations. Synthetic
+request-preservation tests do not replace separately authorized live writes.

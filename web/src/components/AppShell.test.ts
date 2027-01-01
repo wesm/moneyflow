@@ -35,7 +35,7 @@ const escapeCapability = {
 
 describe('AppShell', () => {
   afterEach(cleanup)
-  it('keeps the finance grid primary and routes the TUI cursor shortcut', async () => {
+  it('keeps the finance grid primary and routes the cursor shortcut', async () => {
     const controller = stubController(twoRows(testProjection()))
     render(AppShell, { controller })
     expect(screen.getByRole('main', { name: 'Moneyflow workspace' })).not.toBeNull()

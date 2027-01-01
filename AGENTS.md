@@ -34,9 +34,9 @@ financial data (account names, transaction details, merchant names, etc.) when d
 
 ## Project Overview
 
-Moneyflow is a Go application for reviewing personal finance transactions in a terminal,
-a browser, or an MCP client. The same application service owns accounting, analytics,
-pending edits, provider refresh, and write-back for all three interfaces.
+Moneyflow is a Go application for reviewing personal finance transactions in a browser or an
+MCP client. The same application service owns accounting, analytics, pending edits, provider
+refresh, and write-back for both interfaces and for the command line.
 
 Go replaces the legacy Python application. Cutover must preserve user data through JSONL
 export/import into fresh profiles, not database migrations. See
@@ -74,7 +74,7 @@ Do not create a second assistant-specific instruction file or private project me
 
 Stay on the branch the user selected.
 Use `mise trust` and `mise install` to select the tools pinned in `mise.toml`, including
-Go 1.27.3 and Bun 1.4.4. Run commands through `mise exec --` when shell activation is absent.
+Go 1.27.4 and Bun 1.4.5. Run commands through `mise exec --` when shell activation is absent.
 Do not work around toolchain selection with shell-specific Go version exports.
 Keep `mise.toml`, `go.mod`, `web/package.json`, and CI tool versions aligned.
 Build portable Linux, macOS, and Windows binaries without CGO. Put binaries in `bin/`,
@@ -84,7 +84,6 @@ including the private temporary directory required by Unix tests and demos.
 ```bash
 make web-install       # Install the locked frontend dependencies
 make build             # Build bin/moneyflow (bin/moneyflow.exe on Windows)
-make tui-demo          # Run with fresh temporary synthetic data
 make web-demo          # Serve fresh temporary synthetic data
 ```
 
@@ -98,7 +97,7 @@ make web-demo          # Serve fresh temporary synthetic data
 | `internal/domain/`, `internal/analytics/` | Exact money, identities, and queries |
 | `internal/store/` | SQLite persistence and atomic changes |
 | `internal/provider/`, `internal/importer/` | Provider adapters and file parsing |
-| `internal/tui/`, `internal/api/`, `internal/mcp/` | Interface adapters |
+| `internal/api/`, `internal/mcp/` | Interface adapters |
 | `web/` | Browser application; `web/src/lib/views/` is the `moneyflow-views` package entry |
 | `testdata/` | Synthetic fixtures |
 

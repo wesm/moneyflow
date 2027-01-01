@@ -28,7 +28,7 @@ func TestViewStatePreservesNavigationAndStripsTransientValues(t *testing.T) {
 	t.Parallel()
 
 	session := NewSession()
-	session.ToggleAggregateSelection("aggregate-selected")
+	session.SelectedAggregateKeys["aggregate-selected"] = struct{}{}
 	session.SetSearch("grocer")
 	require.NoError(t, session.Drill(domain.AggregateRow{
 		Dimension: domain.DimensionMerchant,
@@ -37,7 +37,7 @@ func TestViewStatePreservesNavigationAndStripsTransientValues(t *testing.T) {
 		Total:     domain.Money{Currency: "USD", Scale: 2},
 	}, ViewPosition{Cursor: 7, Scroll: 4}))
 	session.CycleSubGrouping()
-	session.ToggleTransactionSelection("transaction-selected")
+	session.SelectedTransactionIDs["transaction-selected"] = struct{}{}
 
 	state := session.ViewState()
 	require.Len(t, state.Returns, 2)

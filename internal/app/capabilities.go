@@ -49,15 +49,6 @@ func (service *Service) ProviderRefreshCapability(ctx context.Context) (Capabili
 	return Capability{Action: ActionRefreshProvider}, nil
 }
 
-// CapabilitiesForState returns action availability for one exact analytical state.
-func (service *Service) CapabilitiesForState(state ViewState) []Capability {
-	snapshot, err := service.effectiveSnapshot()
-	if err != nil {
-		return nil
-	}
-	return service.capabilitiesForStateSnapshot(snapshot, state)
-}
-
 // Pending returns the current profile-global journal summary.
 func (service *Service) Pending() PendingSummary {
 	return service.cachedPendingSummary()

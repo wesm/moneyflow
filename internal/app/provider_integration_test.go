@@ -113,7 +113,7 @@ func TestYNABRefreshRebasesStagedIntentAndSurvivesOfflineRestart(t *testing.T) {
 	source.snapshot.Categories[0].ParentExternalID = ""
 	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 		ReadSource: source, Provider: "ynab", Currency: "USD", Scale: 2,
-		Renderer: "tui", InstanceID: "ynab-integration", Now: func() time.Time { return now },
+		Renderer: "cli", InstanceID: "ynab-integration", Now: func() time.Time { return now },
 		Random: &incrementingReader{},
 	}))
 	_, err = service.RefreshProvider(ctx, app.ProviderRefreshRequest{

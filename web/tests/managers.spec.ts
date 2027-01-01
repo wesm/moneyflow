@@ -46,7 +46,7 @@ test('the category manager stages every action from its own keys', async ({ page
     await expect(list.getByRole('option', { name: /^Dining Out, Food,/ })).toBeVisible()
     await expect(page.getByText(/1 pending edit/)).toBeVisible()
 
-    // A name another category has needs a merge, as in the TUI; Esc then steps out of the step.
+    // A name another category has needs a merge; Esc then steps out of the step.
     await page.keyboard.press('r')
     await page.keyboard.type('coffee')
     await expect(manager.getByRole('alert')).toHaveText(
