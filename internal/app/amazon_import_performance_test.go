@@ -33,7 +33,7 @@ func TestAmazonPlanning100KPerformance(t *testing.T) {
 		observed[index] = "order-" + strconv.Itoa(index)
 	}
 	started := time.Now()
-	result, err := reconcileAmazonRows(existing, rows, observed, store.ProposedAmazonIDs{})
+	result, err := reconcileAmazonRows(existing, rows, observed, store.ProposedAmazonIDs{}, nil)
 	elapsed := time.Since(started)
 	require.NoError(t, err)
 	assert.Equal(t, count, result.Unchanged)

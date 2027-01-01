@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/wesm/moneyflow/internal/domain"
 	"github.com/wesm/moneyflow/internal/importer/amazon"
 	"github.com/wesm/moneyflow/internal/store"
 )
@@ -26,6 +27,7 @@ func reconcileAmazonRows(
 	rows []amazon.Row,
 	observedOrderIDs []string,
 	proposed store.ProposedAmazonIDs,
+	deleted map[domain.EntityID]struct{},
 ) (amazonReconcileResult, error) {
 	observed := make(map[string]struct{}, len(observedOrderIDs))
 	for _, orderID := range observedOrderIDs {
@@ -64,7 +66,7 @@ func reconcileAmazonRows(
 			}
 		}
 		for _, index := range remainingExisting {
-			if result.Items[index].Retired {
+			if _, gone := deleted[result.Items[index].LocalTransactionID]; gone || result.Items[index].Retired {
 				continue
 			}
 			result.Items[index].Retired = true
