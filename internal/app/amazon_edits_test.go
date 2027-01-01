@@ -24,15 +24,21 @@ type amazonEdits struct {
 
 func newAmazonEdits(t *testing.T) *amazonEdits {
 	t.Helper()
+	return importAmazonEdits(t, amazonOrders(
+		t, amazonPurchase{"order-book", "ASIN-BOOK", "Example Book"}, amazonPurchase{"order-toy", "ASIN-TOY", "Example Toy"},
+	))
+}
+
+// importAmazonEdits is an Amazon profile that holds only what request brings.
+func importAmazonEdits(t *testing.T, request AmazonImportRequest) *amazonEdits {
+	t.Helper()
 	root := t.TempDir()
 	profile, err := sqlite.Open(t.Context(), home.Paths{
 		Root: root, Database: filepath.Join(root, "moneyflow.db"),
 	}, sqlite.DefaultOptions)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, profile.Close()) })
-	_, err = ImportAmazonProfile(t.Context(), profile, amazonOrders(
-		t, amazonPurchase{"order-book", "ASIN-BOOK", "Example Book"}, amazonPurchase{"order-toy", "ASIN-TOY", "Example Toy"},
-	))
+	_, err = ImportAmazonProfile(t.Context(), profile, request)
 	require.NoError(t, err)
 	service, err := NewProfileService(t.Context(), profile)
 	require.NoError(t, err)
@@ -163,31 +169,51 @@ func TestAmazonImportWithNothingNewKeepsUndoneEdits(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestAmazonImportWithEveryPurchaseDeletedKeepsUndoneEdits(t *testing.T) {
+// A profile without purchases loads its empty lists as nil, which must still count as unchanged.
+func TestAmazonImportKeepsUndoneEditsInAProfileWithoutPurchases(t *testing.T) {
 	t.Parallel()
-	edits := newAmazonEdits(t)
-	edits.stage("Example Book", ActionDeleteTransaction, EditInput{})
-	edits.stage("Example Toy", ActionDeleteTransaction, EditInput{})
-	edits.commit()
-	_, err := edits.service.Mutate(t.Context(), MutationRequest{
-		Action: ActionManageGroups, ExpectedRevision: edits.service.Revision(),
-		State: DefaultViewState(), Selection: EmptySelection(),
-		Input: EditInput{Taxonomy: TaxonomyCreate, EntityID: "group_example", Label: "Example Group"},
-	})
-	require.NoError(t, err)
-	_, err = edits.service.Undo(t.Context(), edits.service.Revision())
-	require.NoError(t, err)
-	before := edits.service.Revision()
-
-	result, err := edits.service.ImportAmazon(t.Context(), amazonOrders(
+	both := amazonOrders(
 		t, amazonPurchase{"order-book", "ASIN-BOOK", "Example Book"}, amazonPurchase{"order-toy", "ASIN-TOY", "Example Toy"},
-	))
+	)
+	cancelled := amazonOrders(t)
+	cancelled.Candidate.LogicalRecordCount, cancelled.Candidate.CancelledRecordCount = 1, 1
+	cancelled.Candidate.ObservedOrderIDs = []string{"order-cancelled"}
+	cancelled.Candidate.Digest = both.Candidate.Digest
+	for name, test := range map[string]struct {
+		request AmazonImportRequest
+		deleted []string
+	}{
+		"every purchase deleted": {both, []string{"Example Book", "Example Toy"}},
+		"only cancelled orders":  {cancelled, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			edits := importAmazonEdits(t, test.request)
+			for _, product := range test.deleted {
+				edits.stage(product, ActionDeleteTransaction, EditInput{})
+			}
+			if len(test.deleted) > 0 {
+				edits.commit()
+			}
+			_, err := edits.service.Mutate(t.Context(), MutationRequest{
+				Action: ActionManageGroups, ExpectedRevision: edits.service.Revision(),
+				State: DefaultViewState(), Selection: EmptySelection(),
+				Input: EditInput{Taxonomy: TaxonomyCreate, EntityID: "group_example", Label: "Example Group"},
+			})
+			require.NoError(t, err)
+			_, err = edits.service.Undo(t.Context(), edits.service.Revision())
+			require.NoError(t, err)
+			before := edits.service.Revision()
 
-	require.NoError(t, err)
-	assert.True(t, result.NoOp)
-	assert.Equal(t, before, edits.service.Revision())
-	_, err = edits.service.Redo(t.Context(), edits.service.Revision())
-	assert.NoError(t, err)
+			result, err := edits.service.ImportAmazon(t.Context(), test.request)
+
+			require.NoError(t, err)
+			assert.True(t, result.NoOp)
+			assert.Equal(t, before, edits.service.Revision())
+			_, err = edits.service.Redo(t.Context(), edits.service.Revision())
+			assert.NoError(t, err)
+		})
+	}
 }
 
 // Amazon can stop reporting a purchase and report it again later. That must not undo the user's

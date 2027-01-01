@@ -134,6 +134,19 @@ describe('Amazon import controller', () => {
     expect(transport.execute).toHaveBeenCalledWith('attempt-example', '2')
   })
 
+  it('reports success when only the answer to a finished import is lost', async () => {
+    const transport = transportStub()
+    transport.execute.mockRejectedValueOnce(new Error('response lost'))
+    transport.status.mockResolvedValueOnce(status({ state: 'complete', state_version: '4' }))
+    const controller = createAmazonImportController({ transport })
+    await controller.start({ currency: 'USD' })
+    await controller.upload([new File(['x'], 'Order History.csv')])
+
+    expect(await controller.execute()).toBe(true)
+    expect(controller.state.phase).toBe('complete')
+    expect(controller.state.problem).toBeUndefined()
+  })
+
   it('closes an import the server refused without an attempt in its answer', async () => {
     const transport = transportStub()
     transport.execute.mockRejectedValueOnce(new Error('unreadable file'))
