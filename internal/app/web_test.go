@@ -166,7 +166,6 @@ func TestProjectViewEmptyStatusActionsAndDeterminism(t *testing.T) {
 	assert.True(t, reflect.DeepEqual(first, second))
 	assert.NotEmpty(t, first.Status)
 	assert.Contains(t, first.Actions, ActionCycleGrouping)
-	assert.NotContains(t, first.Actions, ActionQuit)
 	assert.NotContains(t, first.Actions, ActionEditMerchant)
 }
 
@@ -216,7 +215,6 @@ func TestTransitionViewAppliesAnalyticalActionsAndPreservesPriorOnFailure(t *tes
 	for _, action := range []ActionID{
 		ActionCursorUp,
 		ActionOpenFilters,
-		ActionQuit,
 		ActionEditMerchant,
 		ActionChooseTime,
 		"missing",

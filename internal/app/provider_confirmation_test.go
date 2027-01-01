@@ -107,7 +107,7 @@ func TestProviderConfirmationExpiresAndIsInvalidatedByAnotherFold(t *testing.T) 
 			}
 			require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 				ReadSource: source, Provider: "monarch", Currency: "USD", Scale: 2,
-				Renderer: "tui", InstanceID: "instance-a",
+				Renderer: "cli", InstanceID: "instance-a",
 				Now: func() time.Time { return current }, Random: &incrementingReader{},
 				ConfirmationTTL: time.Minute,
 			}))

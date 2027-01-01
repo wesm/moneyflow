@@ -48,19 +48,19 @@ func TestConcurrentProviderWritePreparationAllowsExactlyOneRenderer(t *testing.T
 			_, prepareErr := handle.PrepareProviderWrite(ctx, store.PrepareProviderWriteRequest{
 				ExpectedRevision: revision, ReviewedRevision: revision, ExpectedGeneration: 0,
 				Lease: store.ProviderOperationLease{
-					OwnerID:  []string{"tui-owner", "web-owner"}[index],
-					Renderer: []string{"tui", "web"}[index], Kind: store.ProviderOperationWrite,
+					OwnerID:  []string{"cli-owner", "web-owner"}[index],
+					Renderer: []string{"cli", "web"}[index], Kind: store.ProviderOperationWrite,
 					ExpiresAt: now.Add(time.Minute),
 				},
-				ProposedBatchID: []string{"batch-tui", "batch-web"}[index],
-				ProposedItemIDs: []string{[]string{"item-tui", "item-web"}[index]},
+				ProposedBatchID: []string{"batch-cli", "batch-web"}[index],
+				ProposedItemIDs: []string{[]string{"item-cli", "item-web"}[index]},
 				ObservedAt:      now,
 			}, func(store.PrepareProviderWriteInputs) (store.PrepareProviderWritePlan, error) {
 				return store.PrepareProviderWritePlan{
 					FrozenOperationIDs: []string{"operation-concurrent-prepare"},
 					FrozenPrefixDigest: "digest-concurrent",
 					Items: []store.WriteItem{{
-						ID: []string{"item-tui", "item-web"}[index], Position: 0, Kind: store.WriteItemUpdate,
+						ID: []string{"item-cli", "item-web"}[index], Position: 0, Kind: store.WriteItemUpdate,
 						TransactionID: target.ID, TransactionExternalID: target.ProviderID,
 						RequestedHidden:         &hidden,
 						OriginatingOperationIDs: []string{"operation-concurrent-prepare"},

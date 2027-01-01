@@ -122,8 +122,6 @@ func TestWireCapabilitiesIncludeCategoriesAndUnavailableWebActions(t *testing.T)
 	assert.Equal(t, "Filters", byID[app.ActionOpenSearch].Category)
 	assert.False(t, byID[app.ActionEditMerchant].Available)
 	assert.Equal(t, "Actions", byID[app.ActionEditMerchant].Category)
-	_, lifecycleVisible := byID[app.ActionQuit]
-	assert.False(t, lifecycleVisible)
 }
 
 func TestWireCapabilitiesListKeylessWebActionsWithoutKeys(t *testing.T) {

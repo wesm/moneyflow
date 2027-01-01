@@ -40,7 +40,7 @@ func TestAmazonImportCommandPresentsProgressAndNextStep(t *testing.T) {
 	assert.Equal(t, "Primary", got.CloneTaxonomyFrom)
 	assert.Contains(t, stderr.String(), "Parsed 2 of 3 files.")
 	assert.Contains(t, stderr.String(), "Warning: import removed 1 pending operation and 3 targets")
-	assert.Equal(t, "Imported 8, updated 2, restored 0, retired 1 Amazon transactions.\nOpen it with: moneyflow tui --profile profile_aaaaaaaaaaaaaaaaaaaaaaaaaa\n", stdout.String())
+	assert.Equal(t, "Imported 8, updated 2, restored 0, retired 1 Amazon transactions.\nOpen it with: moneyflow web --profile profile_aaaaaaaaaaaaaaaaaaaaaaaaaa\n", stdout.String())
 }
 
 func TestAmazonImportCommandShowsActionableCoordinateOnlyToInitiator(t *testing.T) {
@@ -130,7 +130,7 @@ func TestAmazonImportCommandCreatesAndInstallsProfile(t *testing.T) {
 	require.NotNil(t, state.Settings)
 	assert.Equal(t, "USD", string(state.Settings.Currency))
 	assert.Len(t, state.Snapshot.Committed.Transactions, 1)
-	assert.Contains(t, stdout.String(), "moneyflow tui --profile "+entry.ID)
+	assert.Contains(t, stdout.String(), "moneyflow web --profile "+entry.ID)
 }
 
 func TestAmazonImportCommandPromptsForCreationSettings(t *testing.T) {

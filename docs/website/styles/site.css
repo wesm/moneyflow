@@ -179,7 +179,7 @@ p {
   margin-top: 18px;
 }
 
-/* Hero: ledger-ruled paper behind the copy, browser and terminal paired. */
+/* Hero: ledger-ruled paper behind the copy and the screenshot. */
 .hero {
   padding: 72px 0 84px;
   position: relative;
@@ -199,22 +199,8 @@ p {
 .hero-copy {
   max-width: 800px;
 }
-.hero-shots {
-  position: relative;
+.hero-shot {
   margin-top: 56px;
-  padding-bottom: 12%;
-}
-.shot-web {
-  width: 82%;
-}
-.shot-tui {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 48%;
-}
-.shot-tui a {
-  box-shadow: var(--shadow);
 }
 
 .capture {
@@ -238,19 +224,6 @@ p {
   width: 100%;
   height: auto;
 }
-.capture figcaption {
-  margin-top: 10px;
-  font-size: 14px;
-  color: var(--muted);
-}
-.capture figcaption code {
-  color: var(--ink);
-}
-.capture figcaption span {
-  color: var(--accent);
-  white-space: nowrap;
-}
-
 section.band {
   padding: 72px 0;
   border-top: 1px solid var(--line);
@@ -458,7 +431,7 @@ footer {
 
 @media (prefers-reduced-motion: no-preference) {
   .hero-copy > *,
-  .hero-shots {
+  .hero-shot {
     animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
   .hero-copy > :nth-child(2) {
@@ -470,7 +443,7 @@ footer {
   .hero-copy > :nth-child(4) {
     animation-delay: 180ms;
   }
-  .hero-shots {
+  .hero-shot {
     animation-delay: 260ms;
   }
   @keyframes rise {
@@ -511,16 +484,8 @@ footer {
   .lede {
     font-size: 17px;
   }
-  .hero-shots {
+  .hero-shot {
     margin-top: 40px;
-    padding-bottom: 0;
-    display: grid;
-    gap: 22px;
-  }
-  .shot-web,
-  .shot-tui {
-    position: static;
-    width: 100%;
   }
   section.band {
     padding: 52px 0;

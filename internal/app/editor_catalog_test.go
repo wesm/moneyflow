@@ -18,7 +18,7 @@ func TestEditorCatalogReturnsSortedActiveDetachedChoices(t *testing.T) {
 	service, err := app.NewProfileService(context.Background(), profile)
 	require.NoError(t, err)
 
-	catalog, err := service.EditorCatalog()
+	catalog, err := service.EditorCatalogAt(t.Context(), service.Revision())
 	require.NoError(t, err)
 	require.NotEmpty(t, catalog.Merchants)
 	require.NotEmpty(t, catalog.Categories)
@@ -33,7 +33,7 @@ func TestEditorCatalogReturnsSortedActiveDetachedChoices(t *testing.T) {
 	}
 
 	catalog.Merchants[0].Label = "changed outside service"
-	again, err := service.EditorCatalog()
+	again, err := service.EditorCatalogAt(t.Context(), service.Revision())
 	require.NoError(t, err)
 	assert.NotEqual(t, "changed outside service", again.Merchants[0].Label)
 }
@@ -57,7 +57,7 @@ func TestEditorCatalogAtRefreshesBeforeCheckingRevision(t *testing.T) {
 
 func catalogCounts(t *testing.T, service *app.Service) map[domain.EntityID]int {
 	t.Helper()
-	catalog, err := service.EditorCatalog()
+	catalog, err := service.EditorCatalogAt(t.Context(), service.Revision())
 	require.NoError(t, err)
 	counts := make(map[domain.EntityID]int)
 	for _, choices := range [][]app.EditorChoice{
@@ -101,7 +101,7 @@ func TestEditorCatalogCountsIgnoreStagedEdits(t *testing.T) {
 		app.EditInput{Scope: app.EditScopeEntity, Label: "Renamed Merchant"})
 
 	assert.Equal(t, before, catalogCounts(t, service))
-	catalog, err := service.EditorCatalog()
+	catalog, err := service.EditorCatalogAt(t.Context(), service.Revision())
 	require.NoError(t, err)
 	var labels []string
 	for _, merchant := range catalog.Merchants {
@@ -157,7 +157,7 @@ func TestEditorCatalogCountsSumSeveralTransactionsPerChoice(t *testing.T) {
 
 func catalogInUse(t *testing.T, service *app.Service) map[domain.EntityID]bool {
 	t.Helper()
-	catalog, err := service.EditorCatalog()
+	catalog, err := service.EditorCatalogAt(t.Context(), service.Revision())
 	require.NoError(t, err)
 	inUse := make(map[domain.EntityID]bool)
 	for _, choices := range [][]app.EditorChoice{

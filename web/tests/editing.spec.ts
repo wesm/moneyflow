@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { activeAggregateCount, activeRow, cell, openMoneyflow } from './fixtures'
 import { startE2EServer } from '../scripts/e2e-server'
 
-test('every editing workflow starts from its TUI key and restores the table', async ({ page }) => {
+test('every editing workflow starts from its key and restores the table', async ({ page }) => {
   const server = await startE2EServer()
   try {
     await openMoneyflow(page, server)

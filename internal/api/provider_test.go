@@ -466,8 +466,7 @@ func TestProviderRefreshThatRunsOutOfTimeExplainsTheLimit(t *testing.T) {
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &problem))
 	assert.Equal(t, string(CodeProviderRefreshTimeout), problem.Code)
 	assert.Equal(t, "The refresh did not finish within 30 minutes, so Moneyflow stopped it. "+
-		"No data changed. Try again, or refresh in the terminal app (moneyflow tui), "+
-		"which has no time limit.", problem.Detail)
+		"No data changed. Try again.", problem.Detail)
 	assert.Empty(t, fixture.errorLog.String(), "an explained failure is not an unexpected error")
 
 	retried := requestProtectedJSON(t, fixture.server, "/api/v1/provider/refresh", manualRefreshBody())

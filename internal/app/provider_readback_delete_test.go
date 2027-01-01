@@ -54,7 +54,7 @@ func TestExplicitResumeVerifiesUpdateAndRetriesPendingDeletion(t *testing.T) {
 			}
 			source := &writeProviderSource{fakeProviderSource: reader, writer: writer}
 			require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{ReadSource: source, WriteSource: source,
-				Provider: "monarch", Currency: "USD", Scale: 2, Renderer: "tui", InstanceID: "mixed-readback-test",
+				Provider: "monarch", Currency: "USD", Scale: 2, Renderer: "cli", InstanceID: "mixed-readback-test",
 				Now: func() time.Time { return now }, Sleep: func(context.Context, time.Duration) error { t.Fatal("unexpected automatic retry"); return nil },
 			}))
 			_, err := service.RefreshProvider(ctx, app.ProviderRefreshRequest{Manual: true, State: app.DefaultViewState(), Selection: app.EmptySelection()})
@@ -116,7 +116,7 @@ func TestExplicitResumeKeepsExhaustedDeletionBlocked(t *testing.T) {
 		return provider.TransactionDeleteResult{}, provider.NewWriteFailure(provider.WriteOutcomeUnknown)
 	}}
 	source := &writeProviderSource{fakeProviderSource: reader, writer: writer}
-	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{ReadSource: source, WriteSource: source, Provider: "monarch", Currency: "USD", Scale: 2, Renderer: "tui", InstanceID: "exhausted-readback-test", Now: func() time.Time { return now }, Sleep: func(context.Context, time.Duration) error { return nil }}))
+	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{ReadSource: source, WriteSource: source, Provider: "monarch", Currency: "USD", Scale: 2, Renderer: "cli", InstanceID: "exhausted-readback-test", Now: func() time.Time { return now }, Sleep: func(context.Context, time.Duration) error { return nil }}))
 	_, err := service.RefreshProvider(ctx, app.ProviderRefreshRequest{Manual: true, State: app.DefaultViewState(), Selection: app.EmptySelection()})
 	require.NoError(t, err)
 	loaded, err := profile.Load(ctx)

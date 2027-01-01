@@ -121,7 +121,7 @@ func TestRenameRenamesAProfileAnotherProcessHasOpen(t *testing.T) {
 	t.Parallel()
 	catalog := newTestCatalog(t, nil)
 	entry := createTestManifestProfile(t, catalog, 0x55, "Moneyflow", "monarch")
-	// A running TUI, web, or MCP process holds the profile's lock in shared mode.
+	// A running web or MCP process holds the profile's lock in shared mode.
 	lock, err := home.TryLock(entry.Root, home.LockProfile, home.LockShared)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, lock.Release()) }()

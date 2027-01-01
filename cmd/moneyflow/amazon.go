@@ -106,7 +106,7 @@ func runAmazonImportCommand(command *cobra.Command, streams IOStreams, options A
 		)
 	}
 	_, err = fmt.Fprintf(
-		command.OutOrStdout(), "Open it with: moneyflow tui --profile %s\n", snapshot.ProfileID,
+		command.OutOrStdout(), "Open it with: moneyflow web --profile %s\n", snapshot.ProfileID,
 	)
 	return err
 }

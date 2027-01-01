@@ -404,22 +404,6 @@ func (service *Service) resolveSelectionDocument(
 	return SelectionSnapshot{Kind: currentKind, IDs: ids}, nil
 }
 
-// ToggleSelection toggles one stable identity and returns the smallest exact value.
-func (service *Service) ToggleSelection(
-	state AnalyticalState,
-	value SelectionValue,
-	kind IdentityKind,
-	identity string,
-) (SelectionValue, error) {
-	currencies := service.selectionCurrencies(state, value)
-	_, current, err := service.identitiesForState(state, currencies)
-	if err != nil {
-		return value, err
-	}
-	target := RowTarget{Kind: kind, Identity: identity}
-	return service.toggleSelection(state, value, target, current, currencies)
-}
-
 // toggleSelection toggles target in value. current holds the identities of the result's rows.
 func (service *Service) toggleSelection(
 	state AnalyticalState,
@@ -449,19 +433,6 @@ func (service *Service) toggleSelection(
 	return service.smallestSelection(
 		state, value, SelectionSnapshot{Kind: kind, IDs: target}, current, currencies,
 	)
-}
-
-// ToggleAllSelection selects or clears the complete current result.
-func (service *Service) ToggleAllSelection(
-	state AnalyticalState,
-	value SelectionValue,
-) (SelectionValue, error) {
-	currencies := service.selectionCurrencies(state, value)
-	_, current, err := service.identitiesForState(state, currencies)
-	if err != nil {
-		return value, err
-	}
-	return service.toggleAllSelection(state, value, current, currencies)
 }
 
 // toggleAllSelection selects or clears every identity of current, the result's rows.

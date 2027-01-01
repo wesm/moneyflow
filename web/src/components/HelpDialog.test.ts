@@ -52,13 +52,11 @@ describe('HelpDialog', () => {
     expect(screen.queryByRole('heading', { name: 'Sort' })).toBeNull()
   })
 
-  it('leaves out terminal-only keys and the separate close button', () => {
+  it('has one close button', () => {
     render(HelpDialog, {
       capabilities: [capability('overlay.search', '/')],
       onclose: () => undefined,
     })
-    expect(screen.queryByText(/TUI only/)).toBeNull()
-    expect(screen.queryByLabelText('Ctrl+C')).toBeNull()
     expect(screen.getAllByRole('button')).toHaveLength(1)
   })
 

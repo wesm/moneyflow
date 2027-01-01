@@ -172,8 +172,8 @@ func problemFromProfileOpen(err error) *Problem {
 		return problemFromCatalogError(err)
 	case isStorageFailure && storageFailure.Code == store.CodeSchemaIncompatible:
 		return newProblem(http.StatusConflict, "schema_incompatible",
-			"This profile uses a preview format Moneyflow no longer opens. Run moneyflow tui "+
-				"and choose Add profile to start fresh; the existing profile files are kept.")
+			"This profile uses a preview format Moneyflow no longer opens. "+
+				"Choose Add profile to start fresh; the existing profile files are kept.")
 	case isStorageFailure && storageFailure.Code == store.CodeSchemaNewer:
 		return newProblem(http.StatusConflict, "schema_newer",
 			"This profile was saved by a newer Moneyflow. Install that version to open it.")

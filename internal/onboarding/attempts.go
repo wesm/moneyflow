@@ -120,7 +120,7 @@ func (coordinator *Coordinator) Start(
 	if request.ProviderKind != "monarch" && request.ProviderKind != "ynab" {
 		return Snapshot{}, newError(CodeCredentialInputInvalid, errors.New("provider kind is invalid"))
 	}
-	if request.Renderer != "cli" && request.Renderer != "tui" && request.Renderer != "web" {
+	if request.Renderer != "cli" && request.Renderer != "web" {
 		return Snapshot{}, newError(CodeCredentialInputInvalid, errors.New("renderer is invalid"))
 	}
 	coordinator.mu.Lock()

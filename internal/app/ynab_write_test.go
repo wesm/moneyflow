@@ -44,7 +44,7 @@ func TestYNABReconcileFailureConfirmationAndResurrectedIdentity(t *testing.T) {
 	}}
 	source := &writeProviderSource{fakeProviderSource: reader, writer: writer}
 	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{ReadSource: source, WriteSource: source,
-		Provider: "ynab", Currency: "USD", Scale: 2, Renderer: "tui", InstanceID: "ynab-reconcile", Now: func() time.Time { return now }}))
+		Provider: "ynab", Currency: "USD", Scale: 2, Renderer: "cli", InstanceID: "ynab-reconcile", Now: func() time.Time { return now }}))
 	refresh := app.ProviderRefreshRequest{Manual: true, State: app.DefaultViewState(), Selection: app.EmptySelection()}
 	_, err := service.RefreshProvider(ctx, refresh)
 	require.NoError(t, err)
@@ -162,7 +162,7 @@ func TestYNABWorkerClearAndLeaderFollowThroughDurableResults(t *testing.T) {
 				return provider.TransactionUpdateResult{TransactionExternalID: update.TransactionExternalID, MerchantExternalID: provider.Some("payee-new"), MerchantLabel: provider.Some("New Payee")}, nil
 			}}
 			source := &writeProviderSource{fakeProviderSource: reader, writer: writer}
-			require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{ReadSource: source, WriteSource: source, Provider: "ynab", Currency: "USD", Scale: 2, Renderer: "tui", InstanceID: "ynab-worker", Now: func() time.Time { return now }}))
+			require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{ReadSource: source, WriteSource: source, Provider: "ynab", Currency: "USD", Scale: 2, Renderer: "cli", InstanceID: "ynab-worker", Now: func() time.Time { return now }}))
 			_, err := service.RefreshProvider(ctx, app.ProviderRefreshRequest{Manual: true, State: app.DefaultViewState(), Selection: app.EmptySelection()})
 			require.NoError(t, err)
 			loaded, err := profile.Load(ctx)

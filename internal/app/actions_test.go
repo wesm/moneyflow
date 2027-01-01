@@ -25,13 +25,12 @@ func TestEditingActionsReserveRedoWithoutChangingExistingKeys(t *testing.T) {
 	}
 }
 
-func TestExportActionIsImplementedForBothRenderers(t *testing.T) {
+func TestExportActionIsImplemented(t *testing.T) {
 	t.Parallel()
 
 	definition, ok := app.ActionByID(app.ActionExport)
 	require.True(t, ok)
 	assert.True(t, definition.Implemented)
-	assert.True(t, definition.Web)
 	assert.Equal(t, []string{"E"}, definition.Keys)
 }
 
@@ -54,11 +53,7 @@ func TestActionRegistryIsUniqueAndDefensivelyCopied(t *testing.T) {
 			assert.False(t, duplicateKey, "%s already routes to %s", keyName, previous)
 			seenKeys[definition.Scope][keyName] = definition.ID
 		}
-		if !definition.Web {
-			assert.Contains(t, []app.ActionScope{
-				app.ScopeAnalytical, app.ScopeOverlay, app.ScopeLifecycle,
-			}, definition.Scope)
-		}
+
 	}
 
 	actions[0].Keys[0] = "changed"

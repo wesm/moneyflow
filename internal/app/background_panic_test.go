@@ -151,7 +151,7 @@ func TestRefreshHeartbeatPanicFailsTheRefreshAsStale(t *testing.T) {
 	})
 	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 		ReadSource: source, Provider: "monarch", Currency: "USD", Scale: 2,
-		Renderer: "tui", InstanceID: "instance-panic", Now: time.Now,
+		Renderer: "cli", InstanceID: "instance-panic", Now: time.Now,
 		Random: &incrementingReader{}, HeartbeatInterval: time.Millisecond,
 	}))
 
@@ -178,7 +178,7 @@ func TestRefreshReadPanicStopsTheLeaseHeartbeat(t *testing.T) {
 		source.setFetchHook(func() error { panic("synthetic provider failure") })
 		require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 			ReadSource: source, Provider: "monarch", Currency: "USD", Scale: 2,
-			Renderer: "tui", InstanceID: "instance-panic", Now: time.Now,
+			Renderer: "cli", InstanceID: "instance-panic", Now: time.Now,
 			Random: &incrementingReader{}, LeaseDuration: leaseDuration,
 			HeartbeatInterval: 10 * time.Millisecond,
 		}))
@@ -242,7 +242,7 @@ func TestRefreshReadPanicWaitsForTheLeaseRenewal(t *testing.T) {
 		})
 		require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 			ReadSource: source, Provider: "monarch", Currency: "USD", Scale: 2,
-			Renderer: "tui", InstanceID: "instance-panic", Now: time.Now,
+			Renderer: "cli", InstanceID: "instance-panic", Now: time.Now,
 			Random: &incrementingReader{}, HeartbeatInterval: 10 * time.Millisecond,
 		}))
 		recovered := make(chan any, 1)

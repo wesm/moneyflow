@@ -22,7 +22,6 @@ import (
 	"github.com/wesm/moneyflow/internal/profilecatalog"
 	"github.com/wesm/moneyflow/internal/store"
 	"github.com/wesm/moneyflow/internal/store/sqlite"
-	"github.com/wesm/moneyflow/internal/tui"
 )
 
 func TestOpenProfileCreatesAndReopensEmptyPersistentProfile(t *testing.T) {
@@ -209,7 +208,7 @@ func TestOpenProfileExplainsHowToRecoverAnIncompatiblePreviewSchema(t *testing.T
 	assert.ErrorContains(t, err, "profile directory "+strconv.Quote(paths.Root))
 	assert.ErrorContains(t, err, "does not migrate preview profiles")
 	assert.ErrorContains(t, err, "Add profile to start fresh")
-	assert.ErrorContains(t, err, "moneyflow tui")
+	assert.ErrorContains(t, err, "moneyflow web")
 }
 
 func TestOpenProfileRejectsPriorV3ProviderBindingShapeBeforeServiceLoad(t *testing.T) {
@@ -423,14 +422,12 @@ func TestOpenProfilePersistsPendingJournalAcrossRestart(t *testing.T) {
 	state.Current.Mode = domain.ResultModeDetail
 	first := newRootCommand(IOStreams{
 		In: strings.NewReader(""), Out: &bytes.Buffer{}, Err: &bytes.Buffer{},
-		RunTUI: func(
-			commandContext context.Context,
-			dependencies tui.ShellDependencies,
-			_ tui.Options,
-			_ IOStreams,
+		RunWeb: func(
+			commandContext context.Context, dependencies WebDependencies, _ WebOptions, _ IOStreams,
 		) error {
-			require.NotNil(t, dependencies.Preselected)
-			service := dependencies.Preselected.Service
+			lease, acquireErr := dependencies.Registry.Acquire(commandContext, dependencies.PreselectedProfileID)
+			require.NoError(t, acquireErr)
+			service := lease.Service()
 			mutation, mutationErr := service.Mutate(commandContext, app.MutationRequest{
 				Action: app.ActionToggleHidden, ExpectedRevision: service.Revision(),
 				State: state, Selection: app.EmptySelection(),
@@ -440,53 +437,44 @@ func TestOpenProfilePersistsPendingJournalAcrossRestart(t *testing.T) {
 			})
 			require.NoError(t, mutationErr)
 			assert.Equal(t, 1, mutation.Pending.ActiveOperations)
-			return nil
+			return lease.Release()
 		},
 	})
-	first.SetArgs([]string{"tui", "--profile", "Local"})
+	first.SetArgs([]string{"web", "--profile", "Local", "--open=false"})
 	require.NoError(t, first.Execute())
 
 	second := newRootCommand(IOStreams{
 		In: strings.NewReader(""), Out: &bytes.Buffer{}, Err: &bytes.Buffer{},
-		RunTUI: func(
-			commandContext context.Context,
-			dependencies tui.ShellDependencies,
-			_ tui.Options,
-			_ IOStreams,
+		RunWeb: func(
+			commandContext context.Context, dependencies WebDependencies, _ WebOptions, _ IOStreams,
 		) error {
-			require.NotNil(t, dependencies.Preselected)
-			service := dependencies.Preselected.Service
+			lease, acquireErr := dependencies.Registry.Acquire(commandContext, dependencies.PreselectedProfileID)
+			require.NoError(t, acquireErr)
+			service := lease.Service()
 			review, reviewErr := service.Review(
 				commandContext, service.Revision(), app.ReviewWindow{Limit: 20},
 			)
 			require.NoError(t, reviewErr)
 			require.Len(t, review.Operations, 1)
 			assert.Equal(t, domain.OperationTransactionHide, review.Operations[0].Type)
-			return nil
+			return lease.Release()
 		},
 	})
-	second.SetArgs([]string{"tui", "--profile", "Local"})
+	second.SetArgs([]string{"web", "--profile", "Local", "--open=false"})
 	require.NoError(t, second.Execute())
 }
 
 func TestCommandsOpenExpectedProfileAndAlwaysCloseIt(t *testing.T) {
 	fixturePath := filepath.Join("..", "..", "testdata", "fixtures", "duplicate_transactions.json")
 	for _, test := range []struct {
-		name     string
-		args     []string
-		want     ProfileOptions
-		wantOpen bool
+		name string
+		args []string
+		want ProfileOptions
 	}{
-		{name: "tui", args: []string{"tui"}, want: ProfileOptions{}},
-		{name: "tui demo", args: []string{"tui", "--demo"}, want: ProfileOptions{Demo: true}, wantOpen: true},
-		{
-			name: "tui fixture", args: []string{"tui", "--fixture", fixturePath},
-			want: ProfileOptions{Demo: true, FixturePath: fixturePath}, wantOpen: true,
-		},
-		{name: "web demo", args: []string{"web", "--demo", "--open=false"}, want: ProfileOptions{Demo: true}, wantOpen: true},
+		{name: "web demo", args: []string{"web", "--demo", "--open=false"}, want: ProfileOptions{Demo: true}},
 		{
 			name: "web fixture", args: []string{"web", "--fixture", fixturePath, "--open=false"},
-			want: ProfileOptions{Demo: true, FixturePath: fixturePath}, wantOpen: true,
+			want: ProfileOptions{Demo: true, FixturePath: fixturePath},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -503,14 +491,6 @@ func TestCommandsOpenExpectedProfileAndAlwaysCloseIt(t *testing.T) {
 					got = options
 					return OpenedProfile{Service: service, Close: func() error { closes++; return nil }}, nil
 				},
-				RunTUI: func(_ context.Context, dependencies tui.ShellDependencies, _ tui.Options, _ IOStreams) error {
-					if test.wantOpen && strings.HasPrefix(test.name, "tui") {
-						require.NotNil(t, dependencies.Preselected)
-					} else if test.name == "tui" {
-						assert.Nil(t, dependencies.Preselected)
-					}
-					return nil
-				},
 				RunWeb: func(context.Context, WebDependencies, WebOptions, IOStreams) error { return nil },
 			}
 			command := newRootCommand(streams)
@@ -518,59 +498,9 @@ func TestCommandsOpenExpectedProfileAndAlwaysCloseIt(t *testing.T) {
 			command.SetArgs(test.args)
 			require.NoError(t, command.Execute())
 			assert.Equal(t, test.want, got)
-			if test.wantOpen {
-				assert.Equal(t, 1, closes)
-			} else {
-				assert.Zero(t, closes)
-			}
+			assert.Equal(t, 1, closes)
 		})
 	}
-}
-
-func TestTUICommandStartsSelectorWithoutCreatingDefaultProfile(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "profile")
-	t.Setenv("MONEYFLOW_HOME", root)
-	streams := IOStreams{
-		In: strings.NewReader(""), Out: &bytes.Buffer{}, Err: &bytes.Buffer{},
-		RunTUI: func(
-			_ context.Context,
-			dependencies tui.ShellDependencies,
-			_ tui.Options,
-			_ IOStreams,
-		) error {
-			assert.Nil(t, dependencies.Preselected)
-			assert.NotNil(t, dependencies.Catalog)
-			return nil
-		},
-	}
-	command := newRootCommand(streams)
-	command.SetArgs([]string{"tui"})
-	require.NoError(t, command.Execute())
-	_, err := os.Stat(filepath.Join(root, "moneyflow.db"))
-	assert.ErrorIs(t, err, os.ErrNotExist)
-}
-
-func TestTUICommandProfileFlagPreselectsByDisplayName(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv("MONEYFLOW_HOME", root)
-	catalog := newCommandTestCatalog(t, root)
-	entry, err := catalog.Create(context.Background(), profilecatalog.CreateRequest{
-		DisplayName: "Primary", ProviderKind: "monarch",
-	})
-	require.NoError(t, err)
-	command := newRootCommand(IOStreams{
-		In: strings.NewReader(""), Out: &bytes.Buffer{}, Err: &bytes.Buffer{},
-		RunTUI: func(_ context.Context, dependencies tui.ShellDependencies, _ tui.Options, _ IOStreams) error {
-			require.NotNil(t, dependencies.Preselected)
-			assert.Equal(t, entry.ID, dependencies.Preselected.ID)
-			return nil
-		},
-	})
-	command.SetArgs([]string{"tui", "--profile", "Primary"})
-	require.NoError(t, command.Execute())
-	exclusive, err := home.TryLock(entry.ProfilePaths().Root, home.LockProfile, home.LockExclusive)
-	require.NoError(t, err)
-	require.NoError(t, exclusive.Release())
 }
 
 func TestCommandClosesProfileWhenRunnerFails(t *testing.T) {
@@ -584,11 +514,11 @@ func TestCommandClosesProfileWhenRunnerFails(t *testing.T) {
 		OpenProfile: func(context.Context, ProfileOptions) (OpenedProfile, error) {
 			return OpenedProfile{Service: service, Close: func() error { closes++; return nil }}, nil
 		},
-		RunTUI: func(context.Context, tui.ShellDependencies, tui.Options, IOStreams) error {
+		RunWeb: func(context.Context, WebDependencies, WebOptions, IOStreams) error {
 			return runnerFailure
 		},
 	})
-	command.SetArgs([]string{"tui", "--demo"})
+	command.SetArgs([]string{"web", "--demo", "--open=false"})
 	err = command.Execute()
 	assert.ErrorIs(t, err, runnerFailure)
 	assert.Equal(t, 1, closes)

@@ -151,7 +151,7 @@ func persistentProfileOpenError(paths home.Paths, err error) error {
 	if errors.As(err, &storageFailure) && storageFailure.Code == store.CodeSchemaIncompatible {
 		return fmt.Errorf(
 			"open profile: profile directory %q uses an incompatible preview schema; "+
-				"Moneyflow does not migrate preview profiles. Run moneyflow tui "+
+				"Moneyflow does not migrate preview profiles. Run moneyflow web "+
 				"(with the same --home if set) and choose Add profile to start fresh. "+
 				"Your existing profile and files will be kept: %w",
 			paths.Root,

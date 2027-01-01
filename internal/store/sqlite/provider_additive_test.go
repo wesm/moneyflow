@@ -18,7 +18,7 @@ func TestSimpleFINAttemptRequiresCurrentOwner(t *testing.T) {
 	before, err := profile.ProviderState(t.Context())
 	require.NoError(t, err)
 	require.Error(t, profile.RecordRefreshAttempt(t.Context(), "missing", now, now.Add(time.Hour)))
-	_, acquired, err := profile.AcquireRefreshLease(t.Context(), store.RefreshLease{OwnerID: "owner", Renderer: "tui", ExpiresAt: now.Add(time.Minute)}, now)
+	_, acquired, err := profile.AcquireRefreshLease(t.Context(), store.RefreshLease{OwnerID: "owner", Renderer: "cli", ExpiresAt: now.Add(time.Minute)}, now)
 	require.NoError(t, err)
 	require.True(t, acquired)
 	require.Error(t, profile.RecordRefreshAttempt(t.Context(), "other", now, now.Add(time.Hour)))
@@ -56,7 +56,7 @@ func TestSimpleFINStorageRejectsChangedLocalTruth(t *testing.T) {
 				proposals[app.ProviderIdentityKey("simplefin", domain.EntityKindTransaction, row.ExternalID)] = domain.EntityID("id-" + row.ExternalID)
 			}
 			request := store.AtomicRefreshRequest{LeaseOwnerID: "owner", Binding: &store.ProviderBinding{Kind: "simplefin", Namespace: "simplefin", RemoteProfileID: "credential-digest", Currency: "USD", Scale: 2, BoundAt: now}, Candidate: candidate, ObservedAt: now, ProposedIDs: proposals}
-			_, acquired, err := profile.AcquireRefreshLease(t.Context(), store.RefreshLease{OwnerID: "owner", Renderer: "tui", ExpiresAt: now.Add(time.Minute)}, now)
+			_, acquired, err := profile.AcquireRefreshLease(t.Context(), store.RefreshLease{OwnerID: "owner", Renderer: "cli", ExpiresAt: now.Add(time.Minute)}, now)
 			require.NoError(t, err)
 			require.True(t, acquired)
 			_, err = profile.ApplyProviderRefresh(t.Context(), request, app.BuildProviderRefreshPlanReference)
@@ -66,7 +66,7 @@ func TestSimpleFINStorageRejectsChangedLocalTruth(t *testing.T) {
 			next.ExternalID = "new-transaction"
 			request.Candidate.Transactions = append(request.Candidate.Transactions, next)
 			proposals[app.ProviderIdentityKey("simplefin", domain.EntityKindTransaction, next.ExternalID)] = "new-id"
-			_, acquired, err = profile.AcquireRefreshLease(t.Context(), store.RefreshLease{OwnerID: "owner", Renderer: "tui", ExpiresAt: now.Add(time.Minute)}, now)
+			_, acquired, err = profile.AcquireRefreshLease(t.Context(), store.RefreshLease{OwnerID: "owner", Renderer: "cli", ExpiresAt: now.Add(time.Minute)}, now)
 			require.NoError(t, err)
 			require.True(t, acquired)
 			before, err := profile.Load(t.Context())

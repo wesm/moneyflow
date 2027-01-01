@@ -27,7 +27,7 @@ export interface ScenarioServer {
   fault(fault: 'block' | 'block-after' | 'reject' | 'unknown'): Promise<void>
   /** Arms the next provider snapshot read: wait for release, fail, or omit five rows. */
   refreshFault(fault: 'block' | 'fail' | 'remove'): Promise<void>
-  /** Holds or releases the refresh lease as another interface, such as the TUI, would. */
+  /** Holds or releases the refresh lease as another Moneyflow process would. */
   otherRefresh(renderer: string, hold: boolean): Promise<void>
   release(): Promise<void>
   advance(seconds: number): Promise<void>

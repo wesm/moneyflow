@@ -1,4 +1,4 @@
-.PHONY: build clean dev dev-backend dev-profile dev-reset dev-web fmt help install-hooks lint monarch-live-test ynab-live-test test test-editing-go test-editing-e2e test-export test-go-quick test-mcp test-provider test-provider-e2e test-provider-write test-race test-store tui-demo verify-go verify-web vet web-assets-check web-audit web-budgets web-build web-check web-demo web-e2e web-embed web-embed-check web-generate web-install web-test
+.PHONY: build clean dev dev-backend dev-profile dev-reset dev-web fmt help install-hooks lint monarch-live-test ynab-live-test test test-editing-go test-editing-e2e test-export test-go-quick test-mcp test-provider test-provider-e2e test-provider-write test-race test-store verify-go verify-web vet web-assets-check web-audit web-budgets web-build web-check web-demo web-e2e web-embed web-embed-check web-generate web-install web-test
 
 # `make dev PROFILE=<name>` opens that real profile instead of the synthetic one. Only the
 # command line sets it, even under `make -e`, so an exported PROFILE cannot open a real profile
@@ -106,7 +106,7 @@ test-store:
 
 test-provider: web-embed
 	go test ./internal/provider/... -count=1
-	MONEYFLOW_SKIP_PERF=1 go test ./internal/app ./internal/store/sqlite ./cmd/moneyflow ./internal/tui ./internal/api -run 'Test.*(Provider|Monarch)' -count=1
+	MONEYFLOW_SKIP_PERF=1 go test ./internal/app ./internal/store/sqlite ./cmd/moneyflow ./internal/api -run 'Test.*(Provider|Monarch)' -count=1
 	go test ./internal/store/sqlite -run '^TestProviderRefresh100KPerformance$$' -count=1
 
 test-provider-write: web-embed
@@ -146,9 +146,6 @@ verify-go: ## Check Go formatting and run the tests, storage and provider gates,
 fmt: ## Format the Go sources
 	gofmt -w cmd internal $(wildcard *.go)
 
-tui-demo: build ## Run the terminal application with temporary synthetic data
-	$(BINARY) tui --demo
-
 web-demo: build ## Serve the browser application with temporary synthetic data
 	$(BINARY) web --demo --open=false
 
@@ -178,7 +175,7 @@ web-e2e: web-embed
 	bun run --cwd web test:e2e -- performance.spec.ts --project=chromium --workers=1
 
 test-editing-go: web-embed
-	go test ./internal/app ./internal/tui ./internal/api -run 'Test(Editing|Identity|Restart|Concurrent|PendingOnly|Delete|Deletion|Duplicate|Drill|Privacy|Export)' -count=1
+	go test ./internal/app ./internal/api -run 'Test(Editing|Identity|Restart|Concurrent|PendingOnly|Delete|Deletion|Duplicate|Drill|Privacy|Export)' -count=1
 
 test-editing-e2e: test-editing-go
 	bun run --cwd web test:e2e -- base-path.spec.ts editing.spec.ts managers.spec.ts origin.spec.ts restart.spec.ts review.spec.ts --project=chromium
@@ -236,7 +233,7 @@ clean: ## Remove build, test, and documentation outputs; keeps tmp/dev-home
 .PHONY: test-amazon test-amazon-e2e docs-check
 test-amazon: web-embed ## Run the Amazon import tests
 	go test ./internal/importer/amazon ./internal/amazonimport -count=1
-	go test ./internal/analytics ./internal/app ./internal/store/sqlite ./internal/tui ./internal/api ./cmd/moneyflow -run Amazon -count=1
+	go test ./internal/analytics ./internal/app ./internal/store/sqlite ./internal/api ./cmd/moneyflow -run Amazon -count=1
 
 test-amazon-e2e: web-embed ## Run the Amazon import browser tests
 	bun run --cwd web test:e2e -- amazon-import.spec.ts --project=chromium

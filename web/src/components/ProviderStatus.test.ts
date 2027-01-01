@@ -44,11 +44,11 @@ describe('ProviderStatus', () => {
   it('names the interface that is refreshing', () => {
     const controller = stubProvider(true, {
       phase: 'refreshing',
-      status: testProviderStatus({ refreshing: true, owner_renderer: 'tui' }),
+      status: testProviderStatus({ refreshing: true, owner_renderer: 'cli' }),
       dialog: { view: 'other', startedAt: 0 },
     })
     render(ProviderStatus, { controller })
-    expectVisible('The terminal app (moneyflow tui) is refreshing this profile.')
+    expectVisible('A Moneyflow command or MCP client is refreshing this profile.')
   })
 
   // The refresh dialog, and the stale banner after it closes, show the failure once.

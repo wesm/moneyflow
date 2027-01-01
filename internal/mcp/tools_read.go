@@ -95,7 +95,7 @@ func refreshDataDocument(
 	if dependencies.Service.ProfileKind() == "amazon" {
 		return capabilityUnavailable(
 			dependencies.Service,
-			"Amazon import requires the TUI, web, or provider import command.",
+			"Amazon import requires the browser app or the provider import command.",
 		), nil
 	}
 	if !connection.Bound {

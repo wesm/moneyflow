@@ -55,10 +55,6 @@ jobs:
           bun-version: 1.4.5
       - name: Install real-application capture tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y tmux
-          GOBIN="$RUNNER_TEMP/site-tools" go install github.com/charmbracelet/freeze@v0.2.2
-          echo "$RUNNER_TEMP/site-tools" >> "$GITHUB_PATH"
           make web-install
           cd web && bunx playwright install --with-deps chromium
       - name: Verify the complete publication artifact

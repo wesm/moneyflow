@@ -127,7 +127,7 @@ test("each page's Markdown is published at its source path beside the HTML route
 test("llms.txt lists every nav section with each page's title and opening summary", async () => {
   const pages = await fixture({
     "index.md":
-      "# Moneyflow overview\n\nReview transactions in a\n[terminal](guide/tui.md) or **browser**.\n\nMore.\n",
+      "# Moneyflow overview\n\nReview transactions in a\n[browser](guide/web.md) or an **AI assistant**.\n\nMore.\n",
     "guide/web.md":
       "# Web interface\n\n!!! note\n    Aside.\n\nServe the `web` command.\n",
     "architecture/index.md":
@@ -154,7 +154,7 @@ test("llms.txt lists every nav section with each page's title and opening summar
     "# Moneyflow\n\n> Local-first transaction review.\n\n",
   );
   expect(text).toContain(
-    "## Start\n\n- [Moneyflow overview](https://moneyflow.dev/docs/index.md): Review transactions in a terminal or browser.\n",
+    "## Start\n\n- [Moneyflow overview](https://moneyflow.dev/docs/index.md): Review transactions in a browser or an AI assistant.\n",
   );
   expect(text).toContain(
     "## Interfaces\n\n- [Web interface](https://moneyflow.dev/docs/guide/web.md): Serve the `web` command.\n" +

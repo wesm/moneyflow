@@ -598,7 +598,7 @@ func windowedRefreshSnapshot(
 	return snapshot
 }
 
-// An agent can do what the TUI and the browser do: refresh Monarch's recent window, or ask for
+// An agent can do what the browser does: refresh Monarch's recent window, or ask for
 // complete history.
 func TestRefreshToolReadsRecentMonarchDataUnlessAskedForCompleteHistory(t *testing.T) {
 	paths, err := home.ResolveRoot(t.TempDir()+"/profile", nil, "")

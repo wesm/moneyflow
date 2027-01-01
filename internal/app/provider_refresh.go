@@ -200,8 +200,7 @@ func (service *Service) ConfigureProvider(runtime ProviderRuntime) error {
 		runtime.Scale > 9 {
 		return errors.New("configure provider: money interpretation is invalid")
 	}
-	if runtime.Renderer != "cli" && runtime.Renderer != "tui" &&
-		runtime.Renderer != "web" && runtime.Renderer != "mcp" {
+	if runtime.Renderer != "cli" && runtime.Renderer != "web" && runtime.Renderer != "mcp" {
 		return errors.New("configure provider: renderer is invalid")
 	}
 	// MCP is a command-line process. Persist its leases in the existing CLI
@@ -994,8 +993,8 @@ func (service *Service) foldProviderCandidate(
 	)
 }
 
-// fullRefreshRecordWarning is fixed text, like the audit warning: it reaches API status, MCP, and
-// the TUI, so it names the file but carries no profile path or OS error.
+// fullRefreshRecordWarning is fixed text, like the audit warning: it reaches API status and MCP, so
+// it names the file but carries no profile path or OS error.
 const fullRefreshRecordWarning = "Refresh saved, but Moneyflow could not record it as a full " +
 	"refresh in provider-refresh.json. The next check will download complete history again."
 

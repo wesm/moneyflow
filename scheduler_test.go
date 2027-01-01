@@ -176,7 +176,7 @@ func TestTheSchedulerRefreshesOnceAnotherProcessFinishesAProviderWrite(t *testin
 	entry, err := instance.lookup(t.Context(), acme)
 	require.NoError(t, err)
 	// Another process commits the staged edit, which starts a provider write.
-	other, err := uitestruntime.OpenProfile(t.Context(), entry.ProfilePaths(), providerRoot, "tui")
+	other, err := uitestruntime.OpenProfile(t.Context(), entry.ProfilePaths(), providerRoot, "cli")
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, other.Close()) })
 	revision := other.Service.Revision()

@@ -59,7 +59,7 @@ func matrixSession(t *testing.T, search string) Session {
 	}))
 	session.Sort = domain.SortSpec{Field: domain.SortFieldCount, Direction: domain.SortDirectionAsc}
 	session.SetSearch(search)
-	session.ToggleAggregateSelection("merchant-selected")
+	session.SelectedAggregateKeys["merchant-selected"] = struct{}{}
 	return session
 }
 
@@ -113,7 +113,7 @@ func TestMatrixGroupingInsideDrillSetsSubGrouping(t *testing.T) {
 	t.Parallel()
 	session := matrixSession(t, "example")
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
-	session.ToggleTransactionSelection("txn-1")
+	session.SelectedTransactionIDs["txn-1"] = struct{}{}
 	origin := session.Clone()
 	want := columnsOf(session)
 
@@ -133,7 +133,7 @@ func TestMatrixAllTransactionsClearsDrillPath(t *testing.T) {
 	t.Parallel()
 	session := matrixSession(t, "example")
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
-	session.ToggleTransactionSelection("txn-1")
+	session.SelectedTransactionIDs["txn-1"] = struct{}{}
 	origin := session.Clone()
 	want := columnsOf(session)
 
@@ -157,7 +157,7 @@ func TestMatrixDrillPushesRowAndClearsSubGrouping(t *testing.T) {
 	drillMatrixRow(t, &session, merchant)
 	session.CycleSubGrouping()
 	session.Sort = sortSpec(domain.SortFieldCount, domain.SortDirectionAsc)
-	session.ToggleAggregateSelection("category-selected")
+	session.SelectedAggregateKeys["category-selected"] = struct{}{}
 	origin := session.Clone()
 	want := columnsOf(session)
 
@@ -183,10 +183,10 @@ func TestMatrixBackPopsLevelAndRestoresGroupingAndSort(t *testing.T) {
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
 	session.CycleSubGrouping()
 	session.Sort = sortSpec(domain.SortFieldCount, domain.SortDirectionAsc)
-	session.ToggleAggregateSelection("category-selected")
+	session.SelectedAggregateKeys["category-selected"] = struct{}{}
 	parent := columnsOf(session)
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionCategory, "category-1"))
-	session.ToggleTransactionSelection("txn-1")
+	session.SelectedTransactionIDs["txn-1"] = struct{}{}
 	_, ok := session.Back()
 	require.True(t, ok)
 	require.Len(t, session.Drilldowns, 2, "the first Esc only clears the selection")
@@ -205,7 +205,7 @@ func TestMatrixPeriodChangeKeepsNonTimeDrillAndRewritesHistory(t *testing.T) {
 	require.True(t, session.JumpToTime(ViewPosition{}))
 	march := domain.Period{Granularity: domain.TimeGranularityMonth, Year: 2024, Month: 3}
 	drillMatrixRow(t, &session, matrixTimeRow(march))
-	session.ToggleTransactionSelection("txn-1")
+	session.SelectedTransactionIDs["txn-1"] = struct{}{}
 	want := columnsOf(session)
 
 	changed, err := session.ShiftPeriod(-1)
@@ -274,7 +274,7 @@ func TestMatrixClearPeriodRemovesRangeAndTimeDrill(t *testing.T) {
 	require.True(t, session.JumpToTime(ViewPosition{}))
 	march := domain.Period{Granularity: domain.TimeGranularityMonth, Year: 2024, Month: 3}
 	drillMatrixRow(t, &session, matrixTimeRow(march))
-	session.ToggleTransactionSelection("txn-1")
+	session.SelectedTransactionIDs["txn-1"] = struct{}{}
 	want := columnsOf(session)
 
 	require.True(t, session.ClearPeriod())
@@ -293,7 +293,7 @@ func TestMatrixSearchApplyClearsSelection(t *testing.T) {
 	t.Parallel()
 	session := matrixSession(t, "")
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
-	session.ToggleTransactionSelection("txn-1")
+	session.SelectedTransactionIDs["txn-1"] = struct{}{}
 	origin := session.Clone()
 	want := columnsOf(session)
 
@@ -311,7 +311,7 @@ func TestMatrixFiltersApplyClearsSelectionAndRewritesHistory(t *testing.T) {
 	t.Parallel()
 	session := matrixSession(t, "example")
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
-	session.ToggleTransactionSelection("txn-1")
+	session.SelectedTransactionIDs["txn-1"] = struct{}{}
 	want := columnsOf(session)
 
 	require.NoError(t, session.SetFilters(Filters{
@@ -333,7 +333,7 @@ func TestMatrixSortKeepsSelection(t *testing.T) {
 	t.Parallel()
 	session := matrixSession(t, "example")
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
-	session.ToggleTransactionSelection("txn-1")
+	session.SelectedTransactionIDs["txn-1"] = struct{}{}
 	want := columnsOf(session)
 
 	session.CycleSort()
@@ -359,7 +359,7 @@ func escapeSession(t *testing.T) Session {
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
 	session.CycleSubGrouping()
 	session.SetSearch("grocer")
-	session.ToggleAggregateSelection("category-selected")
+	session.SelectedAggregateKeys["category-selected"] = struct{}{}
 	return session
 }
 
@@ -410,7 +410,7 @@ func TestMatrixFiltersWithNewDateRangeFollowPeriodChange(t *testing.T) {
 	require.True(t, session.JumpToTime(ViewPosition{}))
 	march := domain.Period{Granularity: domain.TimeGranularityMonth, Year: 2024, Month: 3}
 	drillMatrixRow(t, &session, matrixTimeRow(march))
-	session.ToggleTransactionSelection("txn-1")
+	session.SelectedTransactionIDs["txn-1"] = struct{}{}
 	want := columnsOf(session)
 	custom := matrixRange(t, "2024-01-10", "2024-02-20")
 
@@ -488,7 +488,7 @@ func TestMatrixSetGroupingClearsDrillSubGroupingHistoryAndSelection(t *testing.T
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
 	session.CycleSubGrouping()
 	session.Sort = sortSpec(domain.SortFieldCount, domain.SortDirectionAsc)
-	session.ToggleAggregateSelection("category-selected")
+	session.SelectedAggregateKeys["category-selected"] = struct{}{}
 	want := columnsOf(session)
 
 	require.NoError(t, session.SetGrouping(domain.DimensionAccount))
@@ -537,7 +537,7 @@ func TestMatrixSetSubGroupingInsideDrillPushesUndoableEntry(t *testing.T) {
 	t.Parallel()
 	session := matrixSession(t, "example")
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
-	session.ToggleTransactionSelection("txn-1")
+	session.SelectedTransactionIDs["txn-1"] = struct{}{}
 	origin := session.Clone()
 	want := columnsOf(session)
 
@@ -579,7 +579,7 @@ func TestMatrixSetCurrencyClearsDrillSubGroupingHistoryAndSelection(t *testing.T
 	session := matrixSession(t, "example")
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
 	session.CycleSubGrouping()
-	session.ToggleAggregateSelection("category-selected")
+	session.SelectedAggregateKeys["category-selected"] = struct{}{}
 	session.Sort = sortSpec(domain.SortFieldCount, domain.SortDirectionAsc)
 	want := columnsOf(session)
 
@@ -601,7 +601,7 @@ func TestMatrixFirstSetCurrencyKeepsADrillAlreadyInThatCurrency(t *testing.T) {
 	session.Currency = nil
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
 	require.NoError(t, session.SetSubGrouping(domain.DimensionCategory))
-	session.ToggleAggregateSelection("category-selected")
+	session.SelectedAggregateKeys["category-selected"] = struct{}{}
 	want := columnsOf(session)
 	usd := &domain.CurrencyScope{Currency: "USD", Scale: 2}
 
@@ -702,7 +702,7 @@ func TestMatrixSetSortReversesActiveFieldAndKeepsSelection(t *testing.T) {
 	t.Parallel()
 	session := matrixSession(t, "example")
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
-	session.ToggleTransactionSelection("txn-1")
+	session.SelectedTransactionIDs["txn-1"] = struct{}{}
 	require.Equal(t, dateDescending(), session.Sort)
 	want := columnsOf(session)
 
@@ -866,7 +866,7 @@ func TestMatrixSetCurrencyToTheCurrentScopeChangesNothing(t *testing.T) {
 	session := matrixSession(t, "example")
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
 	session.CycleSubGrouping()
-	session.ToggleAggregateSelection("category-selected")
+	session.SelectedAggregateKeys["category-selected"] = struct{}{}
 	before := session.Clone()
 
 	require.NoError(t, session.SetCurrency(&domain.CurrencyScope{Currency: "USD", Scale: 2}))
@@ -900,7 +900,7 @@ func TestMatrixSetSortInsideASubGroupedDrillUsesTheSubGroupingFields(t *testing.
 	session := matrixSession(t, "")
 	drillMatrixRow(t, &session, matrixRow(domain.DimensionMerchant, "merchant-1"))
 	require.NoError(t, session.SetSubGrouping(domain.DimensionCategory))
-	session.ToggleAggregateSelection("category-selected")
+	session.SelectedAggregateKeys["category-selected"] = struct{}{}
 	want := columnsOf(session)
 
 	require.NoError(t, session.SetSort(domain.SortFieldCategory))
@@ -916,15 +916,7 @@ func TestMatrixSetSortInsideASubGroupedDrillUsesTheSubGroupingFields(t *testing.
 	}
 }
 
-func TestGroupingForKeyRejectsKeysOutsideTheGroupingKeys(t *testing.T) {
-	t.Parallel()
-	for _, key := range []string{"", "0", "6", "g", "11"} {
-		_, ok := GroupingForKey(key)
-		assert.False(t, ok, key)
-	}
-}
-
-// subGroupedTimeDrill is the TUI's "T: Sep 2026 > (by Merchant)": the Time grouping over all
+// subGroupedTimeDrill is "T: Sep 2026 > (by Merchant)": the Time grouping over all
 // time, drilled into September 2026 and broken down by merchant, with a top-level search.
 func subGroupedTimeDrill(t *testing.T) Session {
 	t.Helper()
@@ -936,7 +928,7 @@ func subGroupedTimeDrill(t *testing.T) Session {
 	drillMatrixRow(t, &session, matrixTimeRow(september))
 	require.NoError(t, session.SetSubGrouping(domain.DimensionMerchant))
 	require.NoError(t, session.SetSort(domain.SortFieldMerchant))
-	session.ToggleAggregateSelection("merchant-selected")
+	session.SelectedAggregateKeys["merchant-selected"] = struct{}{}
 	return session
 }
 
@@ -1118,7 +1110,7 @@ func TestMatrixBackToPopsToTheRequestedLevel(t *testing.T) {
 				session.CycleSubGrouping()
 			}
 			if test.selectedRows {
-				session.ToggleAggregateSelection("selected-row")
+				session.SelectedAggregateKeys["selected-row"] = struct{}{}
 			}
 			want := top
 			if test.depth == 1 {
@@ -1165,7 +1157,7 @@ func TestMatrixBackToFromALinkedViewTruncatesTheDrillPath(t *testing.T) {
 		session.CycleSubGrouping()
 		drillMatrixRow(t, &session, matrixRow(domain.DimensionCategory, "category-1"))
 		session.CycleSubGrouping()
-		session.ToggleAggregateSelection("selected-row")
+		session.SelectedAggregateKeys["selected-row"] = struct{}{}
 		session.history = nil
 		session.Sort = sortSpec(domain.SortFieldCount, domain.SortDirectionAsc)
 

@@ -36,14 +36,14 @@ func TestProviderRefreshExpiredLeaseRecoverySurvivesRestart(t *testing.T) {
 	reopened := reopenedStore.(*profile)
 	t.Cleanup(func() { require.NoError(t, reopened.Close()) })
 	recovered, acquired, err := reopened.AcquireRefreshLease(ctx, store.RefreshLease{
-		OwnerID: "tui-process", Renderer: "tui", ExpiresAt: now.Add(3 * time.Minute),
+		OwnerID: "cli-process", Renderer: "cli", ExpiresAt: now.Add(3 * time.Minute),
 	}, now.Add(2*time.Minute))
 	require.NoError(t, err)
 	require.True(t, acquired)
-	assert.Equal(t, "tui-process", recovered.OwnerID)
+	assert.Equal(t, "cli-process", recovered.OwnerID)
 
 	commit, err := reopened.ApplyProviderRefresh(ctx, store.AtomicRefreshRequest{
-		ExpectedGeneration: 0, LeaseOwnerID: "tui-process",
+		ExpectedGeneration: 0, LeaseOwnerID: "cli-process",
 		Candidate:  providerRefreshCandidate(t, now.Add(2*time.Minute)),
 		ObservedAt: now.Add(2 * time.Minute),
 	}, passthroughRefreshPlanner)

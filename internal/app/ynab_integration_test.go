@@ -95,7 +95,7 @@ func TestYNABHTTPWriteClearAndSplitDeleteSurviveReopen(t *testing.T) {
 			require.NoError(t, err)
 			service, err := app.NewProfileService(ctx, handle)
 			require.NoError(t, err)
-			require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{ReadSource: source, WriteSource: source, Provider: "ynab", Currency: "USD", Scale: 2, Renderer: "tui", InstanceID: "ynab-http-write"}))
+			require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{ReadSource: source, WriteSource: source, Provider: "ynab", Currency: "USD", Scale: 2, Renderer: "cli", InstanceID: "ynab-http-write"}))
 			_, err = service.RefreshProvider(ctx, app.ProviderRefreshRequest{Manual: true, State: app.DefaultViewState(), Selection: app.EmptySelection()})
 			require.NoError(t, err)
 			before, err := handle.Load(ctx)
@@ -189,7 +189,7 @@ func TestYNABHTTPRefreshPreservesJournalThroughFailureAndOfflineRestart(t *testi
 	require.NoError(t, err)
 	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 		ReadSource: source, Provider: "ynab", Currency: "USD", Scale: 2,
-		Renderer: "tui", InstanceID: "ynab-http-integration", Now: time.Now,
+		Renderer: "cli", InstanceID: "ynab-http-integration", Now: time.Now,
 	}))
 	request := app.ProviderRefreshRequest{Manual: true, State: app.DefaultViewState(), Selection: app.EmptySelection()}
 	_, err = service.RefreshProvider(ctx, request)

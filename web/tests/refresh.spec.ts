@@ -160,16 +160,16 @@ test('removals are confirmed inside the refresh dialog', async ({ page }, info) 
 
 test('another interface refresh is followed without a Cancel button', async ({ page }, info) => {
   await withScenarioServer(info.outputPath('scenario'), async (server) => {
-    await server.otherRefresh('tui', true)
+    await server.otherRefresh('cli', true)
     await page.clock.setFixedTime(new Date('2026-10-15T12:00:00Z'))
     await page.goto(server.url)
     const dialog = refreshing(page)
     await expect(dialog).toContainText(
-      'The terminal app (moneyflow tui) is refreshing this profile. Cancel it there.',
+      'A Moneyflow command or MCP client is refreshing this profile. Cancel it there.',
     )
     await expect(dialog.getByRole('button', { name: /^Cancel\b/ })).toHaveCount(0)
 
-    await server.otherRefresh('tui', false)
+    await server.otherRefresh('cli', false)
 
     await expect(dialog).toBeHidden()
     await expect(banner(page)).toHaveCount(0)

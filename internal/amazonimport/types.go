@@ -124,7 +124,7 @@ type CancelRequest struct {
 	ExpectedStateVersion uint64
 }
 
-// DirectoryRequest runs the synchronous CLI/TUI directory workflow.
+// DirectoryRequest runs the synchronous command-line directory workflow.
 type DirectoryRequest struct {
 	ProfileID     string
 	Directory     string

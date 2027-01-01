@@ -1115,7 +1115,7 @@ describe('provider controller', () => {
       const transport = transportStub({
         status: providerStatus({
           refreshing: true,
-          owner_renderer: 'tui',
+          owner_renderer: 'cli',
           refresh_due: 'full',
           progress: { fetched: 20, total: 40, verifying: false, percent: 25 },
         }),
@@ -1147,7 +1147,7 @@ describe('provider controller', () => {
         percent: 25,
       })
       expect(controller.state.announcement).toBe(
-        'The terminal app (moneyflow tui) is refreshing this profile.',
+        'A Moneyflow command or MCP client is refreshing this profile.',
       )
       expect(transport.mutations.request).toHaveBeenCalledTimes(requests)
 

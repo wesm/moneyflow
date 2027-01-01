@@ -27,7 +27,7 @@ func TestProviderOperationLeaseAcceptsOnlyKnownKindsAndPreservesRevision(t *test
 			profile := openSeededProfile(t, DefaultOptions)
 			now := time.Date(2026, time.August, 18, 12, 0, 0, 0, time.UTC)
 			lease := store.ProviderOperationLease{
-				OwnerID: "owner-a", Renderer: "tui", Kind: kind,
+				OwnerID: "owner-a", Renderer: "cli", Kind: kind,
 				ExpiresAt: now.Add(time.Minute),
 			}
 
@@ -49,7 +49,7 @@ func TestProviderOperationLeaseAcceptsOnlyKnownKindsAndPreservesRevision(t *test
 	now := time.Date(2026, time.August, 18, 13, 0, 0, 0, time.UTC)
 	_, _, err := profile.AcquireProviderOperationLease(context.Background(),
 		store.ProviderOperationLease{
-			OwnerID: "owner-a", Renderer: "tui", Kind: "unknown",
+			OwnerID: "owner-a", Renderer: "cli", Kind: "unknown",
 			ExpiresAt: now.Add(time.Minute),
 		}, now)
 	assertStoreCode(t, err, store.CodeInvalidOperation)
@@ -111,7 +111,7 @@ func TestPrepareProviderWriteFreezesReviewedPrefixAtomically(t *testing.T) {
 	prepared, err := profile.PrepareProviderWrite(ctx, store.PrepareProviderWriteRequest{
 		ExpectedRevision: revision, ReviewedRevision: revision, ExpectedGeneration: 0,
 		Lease: store.ProviderOperationLease{
-			OwnerID: "owner-a", Renderer: "tui", Kind: store.ProviderOperationWrite,
+			OwnerID: "owner-a", Renderer: "cli", Kind: store.ProviderOperationWrite,
 			ExpiresAt: now.Add(time.Minute),
 		},
 		ProposedBatchID: "batch-a", ProposedItemIDs: []string{"item-a", "item-b"},
@@ -166,7 +166,7 @@ func TestPrepareProviderWriteRefusesLiveRefreshLease(t *testing.T) {
 	_, err = profile.PrepareProviderWrite(ctx, store.PrepareProviderWriteRequest{
 		ExpectedRevision: revision, ReviewedRevision: revision, ExpectedGeneration: 0,
 		Lease: store.ProviderOperationLease{
-			OwnerID: "write-owner", Renderer: "tui", Kind: store.ProviderOperationWrite,
+			OwnerID: "write-owner", Renderer: "cli", Kind: store.ProviderOperationWrite,
 			ExpiresAt: now.Add(time.Minute),
 		},
 		ProposedBatchID: "batch-a", ProposedItemIDs: []string{"item-a"}, ObservedAt: now,
@@ -191,7 +191,7 @@ func TestPrepareProviderWriteEmptyPlanCannotDiscardRealChanges(t *testing.T) {
 	_, err = profile.PrepareProviderWrite(ctx, store.PrepareProviderWriteRequest{
 		ExpectedRevision: revision, ReviewedRevision: revision,
 		Lease: store.ProviderOperationLease{
-			OwnerID: "owner-a", Renderer: "tui", Kind: store.ProviderOperationWrite,
+			OwnerID: "owner-a", Renderer: "cli", Kind: store.ProviderOperationWrite,
 			ExpiresAt: now.Add(time.Minute),
 		},
 		ProposedBatchID: "batch-a", ObservedAt: now,
@@ -304,7 +304,7 @@ func TestProviderWriteDeleteItemAndAlreadyAbsentResultRoundTrip(t *testing.T) {
 	prepared, err := profile.PrepareProviderWrite(ctx, store.PrepareProviderWriteRequest{
 		ExpectedRevision: revision, ReviewedRevision: revision, ExpectedGeneration: 0,
 		Lease: store.ProviderOperationLease{
-			OwnerID: "owner-delete", Renderer: "tui", Kind: store.ProviderOperationWrite,
+			OwnerID: "owner-delete", Renderer: "cli", Kind: store.ProviderOperationWrite,
 			ExpiresAt: now.Add(time.Minute),
 		},
 		ProposedBatchID: "batch-delete", ProposedItemIDs: []string{"item-delete"}, ObservedAt: now,
@@ -384,7 +384,7 @@ func TestProviderWriteDeleteKindAndAttemptSurviveReopen(t *testing.T) {
 	prepared, err := first.PrepareProviderWrite(ctx, store.PrepareProviderWriteRequest{
 		ExpectedRevision: revision, ReviewedRevision: revision, ExpectedGeneration: 0,
 		Lease: store.ProviderOperationLease{
-			OwnerID: "owner-reopen", Renderer: "tui", Kind: store.ProviderOperationWrite,
+			OwnerID: "owner-reopen", Renderer: "cli", Kind: store.ProviderOperationWrite,
 			ExpiresAt: now.Add(time.Minute),
 		},
 		ProposedBatchID: "batch-reopen", ProposedItemIDs: []string{"item-reopen"},
@@ -488,7 +488,7 @@ func TestProviderWriteResumePreservesFinalizationAndReconcilePurpose(t *testing.
 		_, err = profile.ResumeProviderWrite(ctx, store.ResumeProviderWriteRequest{
 			BatchID: parked.ID, ExpectedVersion: parked.Version,
 			Lease: store.ProviderOperationLease{
-				OwnerID: "owner-c", Renderer: "tui", Kind: store.ProviderOperationWrite,
+				OwnerID: "owner-c", Renderer: "cli", Kind: store.ProviderOperationWrite,
 				ExpiresAt: now.Add(time.Minute),
 			}, ObservedAt: now,
 		})
@@ -667,7 +667,7 @@ func TestProviderWriteStateReconstructsNewMerchantGroups(t *testing.T) {
 	_, err = profile.PrepareProviderWrite(ctx, store.PrepareProviderWriteRequest{
 		ExpectedRevision: revision, ReviewedRevision: revision, ExpectedGeneration: 0,
 		Lease: store.ProviderOperationLease{
-			OwnerID: "owner-a", Renderer: "tui", Kind: store.ProviderOperationWrite,
+			OwnerID: "owner-a", Renderer: "cli", Kind: store.ProviderOperationWrite,
 			ExpiresAt: now.Add(time.Minute),
 		},
 		ProposedBatchID: "batch-a", ProposedItemIDs: []string{"item-a"}, ObservedAt: now,
@@ -719,7 +719,7 @@ func TestProviderWriteClaimsNewMerchantLeaderBeforeFollowers(t *testing.T) {
 	prepared, err := profile.PrepareProviderWrite(ctx, store.PrepareProviderWriteRequest{
 		ExpectedRevision: revision, ReviewedRevision: revision, ExpectedGeneration: 0,
 		Lease: store.ProviderOperationLease{
-			OwnerID: "owner-a", Renderer: "tui", Kind: store.ProviderOperationWrite,
+			OwnerID: "owner-a", Renderer: "cli", Kind: store.ProviderOperationWrite,
 			ExpiresAt: now.Add(time.Minute),
 		},
 		ProposedBatchID: "batch-a", ProposedItemIDs: []string{"item-a", "item-b", "item-delete"},
@@ -805,7 +805,7 @@ func preparedWriteProfile(t *testing.T) (*profile, store.PrepareProviderWriteCom
 	prepared, err := profile.PrepareProviderWrite(ctx, store.PrepareProviderWriteRequest{
 		ExpectedRevision: revision, ReviewedRevision: revision, ExpectedGeneration: 0,
 		Lease: store.ProviderOperationLease{
-			OwnerID: "owner-a", Renderer: "tui", Kind: store.ProviderOperationWrite,
+			OwnerID: "owner-a", Renderer: "cli", Kind: store.ProviderOperationWrite,
 			ExpiresAt: now.Add(time.Minute),
 		},
 		ProposedBatchID: "batch-a", ProposedItemIDs: []string{"item-a"}, ObservedAt: now,

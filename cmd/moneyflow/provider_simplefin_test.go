@@ -68,7 +68,7 @@ func TestProviderConnectSimpleFINAndCachedStartup(t *testing.T) {
 	require.Equal(t, "simplefin", status.ProviderKind)
 	require.False(t, status.NextEligible.IsZero())
 	// The production opener does not load credentials or contact the network for cached reads.
-	require.NoError(t, configureOpenedProvider(t.Context(), opened, IOStreams{}, "tui"))
+	require.NoError(t, configureOpenedProvider(t.Context(), opened, IOStreams{}, "cli"))
 	require.Equal(t, 13, requests)
 	require.NoError(t, os.Remove(filepath.Join(opened.Paths.Root, "providers", "simplefin", "session.json")))
 	require.NoError(t, configureOpenedProvider(t.Context(), opened, IOStreams{}, "mcp"))

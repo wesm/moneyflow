@@ -200,7 +200,7 @@ func insightsRequest(
 	}, nil
 }
 
-// insightsSession navigates the shared session as the TUI and web do. It returns the
+// insightsSession navigates the shared session as the browser does. It returns the
 // dimension the view's rows are grouped by, or "" for a transaction view.
 func insightsSession(
 	input GetInsightsInput, scope domain.CurrencyScope,

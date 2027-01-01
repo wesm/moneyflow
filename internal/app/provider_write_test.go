@@ -174,7 +174,7 @@ func TestYNABSplitCategoryEditIsRejectedBeforeJournalOrBatch(t *testing.T) {
 	}
 	runtime := app.ProviderRuntime{
 		ReadSource: source, Provider: "ynab", Currency: "USD", Scale: 2,
-		Renderer: "tui", InstanceID: "split-test", Now: func() time.Time { return now },
+		Renderer: "cli", InstanceID: "split-test", Now: func() time.Time { return now },
 	}
 	require.NoError(t, service.ConfigureProvider(runtime))
 	_, err := service.RefreshProvider(ctx, app.ProviderRefreshRequest{
@@ -464,7 +464,7 @@ func TestProviderWriteHeartbeatRenewsLeaseDuringSlowRequest(t *testing.T) {
 	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 		ReadSource: source, WriteSource: source,
 		Provider: "monarch", Currency: "USD", Scale: 2,
-		Renderer: "tui", InstanceID: "instance-heartbeat", Now: clock,
+		Renderer: "cli", InstanceID: "instance-heartbeat", Now: clock,
 		Random: &incrementingReader{}, LeaseDuration: 60 * time.Millisecond,
 		HeartbeatInterval: 10 * time.Millisecond,
 	}))
@@ -551,7 +551,7 @@ func TestProviderWriteHeartbeatFailurePreservesCompletedRemoteResult(t *testing.
 	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 		ReadSource: source, WriteSource: source,
 		Provider: "monarch", Currency: "USD", Scale: 2,
-		Renderer: "tui", InstanceID: "instance-heartbeat-loss", Now: clock,
+		Renderer: "cli", InstanceID: "instance-heartbeat-loss", Now: clock,
 		Random: &incrementingReader{}, LeaseDuration: 20 * time.Millisecond,
 		HeartbeatInterval: 5 * time.Millisecond,
 	}))
@@ -1087,7 +1087,7 @@ func TestProviderWriteWorkerParksAfterFiveUnavailableAttempts(t *testing.T) {
 	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 		ReadSource: source, WriteSource: source,
 		Provider: "monarch", Currency: "USD", Scale: 2,
-		Renderer: "tui", InstanceID: "instance-retry", Now: func() time.Time { return now },
+		Renderer: "cli", InstanceID: "instance-retry", Now: func() time.Time { return now },
 		Random: &incrementingReader{},
 		Sleep: func(context.Context, time.Duration) error {
 			sleeps++
@@ -1465,7 +1465,7 @@ func TestProviderWriteCommitClearsNetNoopWithoutProviderWork(t *testing.T) {
 				}
 				require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 					ReadSource: source, Provider: kind, Currency: "USD", Scale: 2,
-					Renderer: "tui", InstanceID: "instance-noop", Now: func() time.Time { return now },
+					Renderer: "cli", InstanceID: "instance-noop", Now: func() time.Time { return now },
 				}))
 				_, err = service.RefreshProvider(ctx, app.ProviderRefreshRequest{
 					Manual: true, State: app.DefaultViewState(), Selection: app.EmptySelection(),
@@ -1819,7 +1819,7 @@ func TestProviderWriteDeleteUnknownOutcomeUsesBoundedResendBudget(t *testing.T) 
 	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{
 		ReadSource: source, WriteSource: source,
 		Provider: "monarch", Currency: "USD", Scale: 2,
-		Renderer: "tui", InstanceID: "instance-delete-retry", Now: func() time.Time { return now },
+		Renderer: "cli", InstanceID: "instance-delete-retry", Now: func() time.Time { return now },
 		Random: &incrementingReader{}, Sleep: func(context.Context, time.Duration) error {
 			sleeps++
 			return nil

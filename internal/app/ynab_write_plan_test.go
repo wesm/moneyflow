@@ -21,7 +21,7 @@ func TestYNABMixedTransferSelectionCannotStageAnyTargets(t *testing.T) {
 	snapshot := providerSnapshot(t, now, 2)
 	snapshot.WriteRestrictions = []domain.ImportWriteRestriction{{Kind: domain.EntityKindTransaction, ExternalID: snapshot.Transactions[1].ExternalID, Reason: "transfer"}}
 	source := &fakeProviderSource{identity: provider.ProfileIdentity{Kind: "ynab", RemoteID: "plan-example"}, snapshot: snapshot, fingerprint: "vault-a"}
-	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{ReadSource: source, Provider: "ynab", Currency: "USD", Scale: 2, Renderer: "tui", InstanceID: "ynab-policy", Now: func() time.Time { return now }}))
+	require.NoError(t, service.ConfigureProvider(app.ProviderRuntime{ReadSource: source, Provider: "ynab", Currency: "USD", Scale: 2, Renderer: "cli", InstanceID: "ynab-policy", Now: func() time.Time { return now }}))
 	_, err := service.RefreshProvider(ctx, app.ProviderRefreshRequest{Manual: true, State: app.DefaultViewState(), Selection: app.EmptySelection()})
 	require.NoError(t, err)
 	before, err := profile.Load(ctx)

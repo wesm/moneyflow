@@ -163,20 +163,6 @@ func (session *Session) SetSort(field domain.SortField) error {
 	return nil
 }
 
-// GroupingForKey returns the dimension that a view.set-grouping key selects. The keys
-// follow the order of the five top-level groupings.
-func GroupingForKey(key string) (domain.Dimension, bool) {
-	definition, ok := ActionByID(ActionSetGrouping)
-	if !ok {
-		return "", false
-	}
-	index := slices.Index(definition.Keys, key)
-	if index < 0 || index >= len(dimensionOrder) {
-		return "", false
-	}
-	return dimensionOrder[index], true
-}
-
 func defaultSortDirection(field domain.SortField) domain.SortDirection {
 	switch field {
 	case domain.SortFieldDate, domain.SortFieldCount, domain.SortFieldAmount:

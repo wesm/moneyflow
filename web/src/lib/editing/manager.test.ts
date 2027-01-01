@@ -44,7 +44,7 @@ function step(overrides: Partial<ManagerStep>): ManagerStep {
 describe('managerShortcut', () => {
   const list = document.createElement('ul')
 
-  it('maps n, r, g, m, and d to the TUI actions outside text fields', () => {
+  it('maps n, r, g, m, and d to actions outside text fields', () => {
     expect(
       ['n', 'r', 'g', 'm', 'd'].map((name) => managerShortcut(key(name, {}, list), 'category')),
     ).toEqual(['create', 'rename', 'move', 'merge', 'delete'])
@@ -249,7 +249,7 @@ describe('stepProblem', () => {
     ).toBe(false)
   })
 
-  it('ignores case and surrounding space, as the TUI does', () => {
+  it('ignores case and surrounding space', () => {
     expect(stepProblem(step({ label: '  example category ' }), categories)).toBe(taken)
     const rename = step({ action: 'rename', source: category, label: 'UNCATEGORIZED' })
     expect(stepProblem(rename, categories)).toBe(taken)

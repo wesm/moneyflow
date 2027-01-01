@@ -286,45 +286,6 @@ func (session *Session) ReverseSort() {
 	session.Sort.Direction = domain.SortDirectionDesc
 }
 
-// ToggleTransactionSelection toggles one normalized transaction identity.
-func (session *Session) ToggleTransactionSelection(id string) {
-	if session.SelectedTransactionIDs == nil {
-		session.SelectedTransactionIDs = make(map[string]struct{})
-	}
-	toggleSetValue(session.SelectedTransactionIDs, id)
-}
-
-// ToggleAggregateSelection toggles one stable aggregate identity.
-func (session *Session) ToggleAggregateSelection(key string) {
-	if session.SelectedAggregateKeys == nil {
-		session.SelectedAggregateKeys = make(map[string]struct{})
-	}
-	toggleSetValue(session.SelectedAggregateKeys, key)
-}
-
-// ToggleSelectAll selects or clears only identities visible in the supplied result.
-func (session *Session) ToggleSelectAll(result domain.QueryResult) {
-	if result.DetailRows != nil {
-		if session.SelectedTransactionIDs == nil {
-			session.SelectedTransactionIDs = make(map[string]struct{})
-		}
-		ids := make([]string, len(result.DetailRows))
-		for index, row := range result.DetailRows {
-			ids[index] = row.Transaction.ID
-		}
-		toggleAll(session.SelectedTransactionIDs, ids)
-		return
-	}
-	if session.SelectedAggregateKeys == nil {
-		session.SelectedAggregateKeys = make(map[string]struct{})
-	}
-	keys := make([]string, len(result.AggregateRows))
-	for index, row := range result.AggregateRows {
-		keys[index] = AggregateIdentity(row)
-	}
-	toggleAll(session.SelectedAggregateKeys, keys)
-}
-
 func (session *Session) snapshot() sessionSnapshot {
 	return sessionSnapshot{
 		mode:            session.Mode,

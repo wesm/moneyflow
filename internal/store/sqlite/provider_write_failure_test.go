@@ -69,7 +69,7 @@ func TestProviderWritePreparationFailuresRollBackAllState(t *testing.T) {
 			_, err = profile.PrepareProviderWrite(ctx, store.PrepareProviderWriteRequest{
 				ExpectedRevision: revision, ReviewedRevision: revision, ExpectedGeneration: 0,
 				Lease: store.ProviderOperationLease{
-					OwnerID: "owner-a", Renderer: "tui", Kind: store.ProviderOperationWrite,
+					OwnerID: "owner-a", Renderer: "cli", Kind: store.ProviderOperationWrite,
 					ExpiresAt: now.Add(time.Minute),
 				},
 				ProposedBatchID: "batch-a", ProposedItemIDs: itemIDs, ObservedAt: now,

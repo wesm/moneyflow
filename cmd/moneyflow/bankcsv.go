@@ -191,6 +191,6 @@ func printCSVResults(out io.Writer, profileID string, results []store.CSVImportR
 			return err
 		}
 	}
-	_, err = fmt.Fprintf(out, "Open it with: moneyflow tui --profile %s\n", profileID)
+	_, err = fmt.Fprintf(out, "Open it with: moneyflow web --profile %s\n", profileID)
 	return err
 }

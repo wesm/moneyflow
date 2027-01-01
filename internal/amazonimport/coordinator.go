@@ -236,7 +236,7 @@ func (coordinator *Coordinator) Cancel(_ context.Context, request CancelRequest)
 	return value.snapshot(), nil
 }
 
-// ImportDirectory runs the synchronous directory workflow used by Cobra and the TUI.
+// ImportDirectory runs the synchronous directory workflow used by the command line.
 func (coordinator *Coordinator) ImportDirectory(ctx context.Context, request DirectoryRequest) (Snapshot, error) {
 	coordinator.mu.Lock()
 	closed := coordinator.closed

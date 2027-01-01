@@ -604,7 +604,7 @@ func TestShutdownAloneStillAllowsALaterStart(t *testing.T) {
 	require.NoError(t, h.coordinator.Shutdown(t.Context()))
 
 	_, err := h.coordinator.Start(t.Context(),
-		StartRequest{ProfileID: testProfileID, Renderer: "tui"})
+		StartRequest{ProfileID: testProfileID, Renderer: "cli"})
 
 	require.NoError(t, err, "the terminal UI starts setup again after its Shutdown")
 }

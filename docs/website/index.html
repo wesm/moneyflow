@@ -9,7 +9,7 @@
     </title>
     <meta
       name="description"
-      content="See where your money goes, fix merchants and categories in bulk, and commit changes only after you review them. Works in a browser, a terminal, or an AI assistant. Your data stays on your machine."
+      content="See where your money goes, fix merchants and categories in bulk, and commit changes only after you review them. Works in a browser or an AI assistant. Your data stays on your machine."
     />
     <link rel="canonical" href="https://moneyflow.dev/" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
@@ -34,8 +34,7 @@
           <p class="lede">
             Moneyflow shows where your money goes and lets you fix merchants and
             categories hundreds of rows at a time. Nothing changes until you
-            review and commit. Use it in a browser, in a terminal, or from an AI
-            assistant.
+            review and commit. Use it in a browser or from an AI assistant.
           </p>
           <div class="actions">
             <a class="button" href="#install">Install</a
@@ -43,8 +42,8 @@
             ><a href="/docs/">Read the docs</a>
           </div>
         </div>
-        <div class="hero-shots">
-          <figure class="capture shot-web">
+        <div class="hero-shot">
+          <figure class="capture">
             <a data-lightbox href="/screenshots/web-browse.png">
               <img
                 src="/screenshots/web-browse.png"
@@ -54,18 +53,6 @@
                 fetchpriority="high"
               />
             </a>
-            <figcaption>Browser</figcaption>
-          </figure>
-          <figure class="capture shot-tui">
-            <a data-lightbox href="/screenshots/tui-browse.svg">
-              <img
-                src="/screenshots/tui-browse.svg"
-                width="1024"
-                height="454"
-                alt="Moneyflow in a terminal on the same demo data, grouped by merchant"
-              />
-            </a>
-            <figcaption>Terminal</figcaption>
           </figure>
         </div>
       </section>
@@ -122,7 +109,7 @@
 
       <section class="wrap band" aria-labelledby="interfaces">
         <div class="section-intro">
-          <h2 id="interfaces">Use the interface you prefer</h2>
+          <h2 id="interfaces">Ways to use it</h2>
           <p>
             All three open the same profiles and share the same pending edits.
           </p>
@@ -137,12 +124,13 @@
             <a href="/docs/guide/web/">Web guide</a>
           </article>
           <article class="card">
-            <h3>Terminal</h3>
+            <h3>Command line</h3>
             <p>
-              Everything the browser does, from the keyboard. Works over SSH.
+              Connect accounts, import files and move profiles from a script or
+              over SSH.
             </p>
-            <pre><code>moneyflow tui</code></pre>
-            <a href="/docs/getting-started/go/">Terminal guide</a>
+            <pre><code>moneyflow --help</code></pre>
+            <a href="/docs/reference/cli/">Command reference</a>
           </article>
           <article class="card">
             <h3>AI assistants</h3>
@@ -231,8 +219,7 @@
         </div>
         <pre><code><span class="prompt">$</span> curl -fsSL https://github.com/wesm/moneyflow/releases/latest/download/install.sh -o install.sh
 <span class="prompt">$</span> sh install.sh
-<span class="prompt">$</span> moneyflow web --demo
-<span class="prompt">$</span> moneyflow tui --demo</code></pre>
+<span class="prompt">$</span> moneyflow web --demo</code></pre>
       </section>
     </main>
     <footer>

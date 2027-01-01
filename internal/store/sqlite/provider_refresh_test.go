@@ -982,7 +982,7 @@ func acquireProviderRefreshLease(
 ) {
 	t.Helper()
 	_, acquired, err := profile.AcquireRefreshLease(context.Background(), store.RefreshLease{
-		OwnerID: owner, Renderer: "tui", ExpiresAt: now.Add(time.Minute),
+		OwnerID: owner, Renderer: "cli", ExpiresAt: now.Add(time.Minute),
 	}, now)
 	require.NoError(t, err)
 	require.True(t, acquired)

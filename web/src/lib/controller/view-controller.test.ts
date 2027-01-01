@@ -2215,21 +2215,18 @@ describe('browser view controller', () => {
       { action: 'filters.apply', filters: { show_hidden: true, show_transfers: false } },
     ] as const
 
-    it.each(rowsChange)(
-      'starts on the first row after $action, as the TUI does',
-      async (request) => {
-        const { client, controller } = await cursorOnRow230()
+    it.each(rowsChange)('starts on the first row after $action', async (request) => {
+      const { client, controller } = await cursorOnRow230()
 
-        await controller.apply(request)
+      await controller.apply(request)
 
-        expect(controller.cursorIndex).toBe(0)
-        expect(controller.cursorIdentity).toBe('row-2')
-        expect(client.transition).toHaveBeenLastCalledWith(
-          expect.objectContaining({ window: { offset: 0, limit: 200 } }),
-          expect.any(AbortSignal),
-        )
-      },
-    )
+      expect(controller.cursorIndex).toBe(0)
+      expect(controller.cursorIdentity).toBe('row-2')
+      expect(client.transition).toHaveBeenLastCalledWith(
+        expect.objectContaining({ window: { offset: 0, limit: 200 } }),
+        expect.any(AbortSignal),
+      )
+    })
 
     it('starts a search preview on the first row', async () => {
       const { controller } = await cursorOnRow230()

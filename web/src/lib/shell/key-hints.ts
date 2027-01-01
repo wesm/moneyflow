@@ -17,7 +17,7 @@ const helpHint: CandidateHint = { capability: 'overlay.help', key: '?', label: '
 
 const nextTimeUnit: Record<string, string> = { year: 'Month', month: 'Day', day: 'Year' }
 
-/** `t` groups by Time, or in a Time view names the unit its next press shows, as the TUI does. */
+/** `t` groups by Time, or in a Time view names the unit its next press shows. */
 function timeHint(projection: ViewProjection): string {
   const { mode, grouping, sub_grouping, time_granularity } = projection.view
   const timeView = sub_grouping
