@@ -14,6 +14,116 @@ import (
 
 const requiredHeader = "Order ID,Order Date,Product Name,Quantity,Total Owed,Order Status,Shipment Status,ASIN,Currency,Unit Price\n"
 
+// currentHeader has the columns Amazon uses in its "Order History.csv" export.
+const currentHeader = "ASIN,Currency,Order Date,Order ID,Order Status,Original Quantity,Product Name,Shipment Status,Total Amount,Unit Price,Website\n"
+
+func TestParseReadsTheCurrentAmazonExportLayout(t *testing.T) {
+	t.Parallel()
+	file := sourceCSV(t, "Your Amazon Orders/Order History.csv", "\ufeff"+currentHeader+
+		`ASIN1,USD,2026-08-19T14:15:16.789Z,order-1,Closed,2,"Example, Product",Shipped,"1,240.50",617.25,Amazon.com`+"\n")
+
+	candidate, err := Parse(context.Background(), []SourceFile{file}, Settings{
+		Currency: "USD", Scale: 2,
+	}, ProductionLimits, nil)
+	require.NoError(t, err)
+	require.Len(t, candidate.Rows, 1)
+	row := candidate.Rows[0]
+	assert.Equal(t, "order-1", row.OrderID)
+	assert.Equal(t, "Example, Product", row.ProductName)
+	assert.Equal(t, int64(2), row.Quantity)
+	assert.Equal(t, int64(-124050), row.AmountMinor)
+	assert.Equal(t, int64(61725), *row.UnitPriceMinor)
+	assert.Equal(t, "2026-08-19", row.OrderDate.String())
+}
+
+func TestParseNamesTheColumnTheExportUses(t *testing.T) {
+	t.Parallel()
+	for column, row := range map[string]string{
+		"Original Quantity": "ASIN1,USD,2026-08-19,order-1,Closed,some,Example Product,Shipped,12.34,12.34,Amazon.com\n",
+		"Total Amount":      "ASIN1,USD,2026-08-19,order-1,Closed,1,Example Product,Shipped,not-money,12.34,Amazon.com\n",
+	} {
+		file := sourceCSV(t, "Order History.csv", currentHeader+row)
+		_, err := Parse(context.Background(), []SourceFile{file}, Settings{
+			Currency: "USD", Scale: 2,
+		}, ProductionLimits, nil)
+		var parseError *Error
+		require.ErrorAs(t, err, &parseError, column)
+		assert.Equal(t, column, parseError.Coordinate.Column)
+	}
+}
+
+// Amazon keeps an item it never shipped or charged for as a closed row with
+// quantity 0 and amount 0.
+func TestParseTreatsAnItemWithNoQuantityOrChargeAsCancelled(t *testing.T) {
+	t.Parallel()
+	settings := Settings{Currency: "USD", Scale: 2}
+	uncharged := sourceCSV(t, "Order History.csv", currentHeader+
+		"ASIN1,USD,2026-08-19,order-1,Closed,1,Example Product,Shipped,12.34,12.34,Amazon.com\n"+
+		"ASIN2,USD,2026-08-19,order-1,Closed,0,Example Unshipped Product,Not Available,0,5.00,Amazon.com\n")
+	charged := sourceCSV(t, "Order History.csv", currentHeader+
+		"ASIN2,USD,2026-08-19,order-1,Closed,0,Example Product,Not Available,5.00,5.00,Amazon.com\n")
+
+	candidate, err := Parse(context.Background(), []SourceFile{uncharged}, settings, ProductionLimits, nil)
+	_, chargedErr := Parse(context.Background(), []SourceFile{charged}, settings, ProductionLimits, nil)
+
+	require.NoError(t, err)
+	require.Len(t, candidate.Rows, 1)
+	assert.Equal(t, "Example Product", candidate.Rows[0].ProductName)
+	assert.Equal(t, 1, candidate.CancelledRecordCount)
+	var parseError *Error
+	require.ErrorAs(t, chargedErr, &parseError)
+	assert.Equal(t, "invalid_quantity", parseError.Coordinate.Reason)
+}
+
+// Sellers write product names, and a few hold tabs or broken symbols.
+func TestParseCleansControlCharactersFromProductNames(t *testing.T) {
+	t.Parallel()
+	file := sourceCSV(t, "Order History.csv", currentHeader+
+		"ASIN1,USD,2026-08-19,order-1,Closed,1, \tExample\tBrand\u0099 Product,Shipped,12.34,12.34,Amazon.com\n")
+
+	candidate, err := Parse(context.Background(), []SourceFile{file}, Settings{
+		Currency: "USD", Scale: 2,
+	}, ProductionLimits, nil)
+	require.NoError(t, err)
+	require.Len(t, candidate.Rows, 1)
+	assert.Equal(t, "Example Brand Product", candidate.Rows[0].ProductName)
+}
+
+// One export holds every Amazon site the account has used.
+func TestParseSkipsAndCountsOrdersInOtherCurrencies(t *testing.T) {
+	t.Parallel()
+	file := sourceCSV(t, "Order History.csv", currentHeader+
+		"ASIN1,USD,2026-08-19,order-1,Closed,1,Example Product,Shipped,12.34,12.34,Amazon.com\n"+
+		"ASIN2,JPY,2026-08-20,order-2,Closed,1,Example Foreign Product,Shipped,1000,1000,Amazon.co.jp\n")
+
+	candidate, err := Parse(context.Background(), []SourceFile{file}, Settings{
+		Currency: "USD", Scale: 2,
+	}, ProductionLimits, nil)
+	require.NoError(t, err)
+	require.Len(t, candidate.Rows, 1)
+	assert.Equal(t, "order-1", candidate.Rows[0].OrderID)
+	assert.Equal(t, []string{"order-1"}, candidate.ObservedOrderIDs)
+	assert.Equal(t, 1, candidate.OtherCurrencyRecordCount)
+}
+
+// The first import fixes a profile's currency, so a cancelled order must not let
+// an export in another currency through.
+func TestParseRejectsAnExportWithNoPurchasesInTheProfileCurrency(t *testing.T) {
+	t.Parallel()
+	file := sourceCSV(t, "Order History.csv", currentHeader+
+		"ASIN1,EUR,2026-08-18,order-cancelled,Cancelled,0,Example Product,Not Available,0,12.34,Amazon.de\n"+
+		"ASIN1,EUR,2026-08-19,order-1,Closed,1,Example Product,Shipped,12.34,12.34,Amazon.de\n")
+
+	_, err := Parse(context.Background(), []SourceFile{file}, Settings{
+		Currency: "USD", Scale: 2,
+	}, ProductionLimits, nil)
+	var parseError *Error
+	require.ErrorAs(t, err, &parseError)
+	assert.Equal(t, Coordinate{
+		RelativeFilename: "Order History.csv", Record: 2, Column: "Currency", Reason: "currency_mismatch",
+	}, parseError.Coordinate)
+}
+
 func TestParseNormalizesExactMoneyAndLogicalRecords(t *testing.T) {
 	t.Parallel()
 	file := sourceCSV(t, "Retail.OrderHistory.1.csv", "\ufeff"+requiredHeader+

@@ -94,6 +94,11 @@ func runAmazonImportCommand(command *cobra.Command, streams IOStreams, options A
 	); err != nil {
 		return err
 	}
+	if notice := result.SkippedNotice(); notice != "" {
+		if _, err = fmt.Fprintln(command.OutOrStdout(), notice); err != nil {
+			return err
+		}
+	}
 	if result.RemovedJournalOperations > 0 || result.RemovedJournalTargets > 0 {
 		operationWord := "operations"
 		if result.RemovedJournalOperations == 1 {

@@ -278,6 +278,11 @@ function failureMessage(snapshot: AmazonImportStatus): string {
   return snapshot.failure_code || 'Amazon import failed.'
 }
 
+/** Whether a file has a name Amazon gives to order history, in current or older exports. */
+export function isOrderHistoryFile(file: File): boolean {
+  return file.name === 'Order History.csv' || /^Retail\.OrderHistory\..*\.csv$/.test(file.name)
+}
+
 function relativeName(file: File): string {
   const candidate = (file as File & { webkitRelativePath?: string }).webkitRelativePath
   return candidate || file.name

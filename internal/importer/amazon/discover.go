@@ -13,6 +13,14 @@ import (
 	"strings"
 )
 
+// IsOrderHistoryFile reports whether a file has a name Amazon gives to order history:
+// "Order History.csv", or "Retail.OrderHistory.1.csv" and the like in older exports.
+func IsOrderHistoryFile(path string) bool {
+	name := filepath.Base(path)
+	return name == "Order History.csv" ||
+		strings.HasPrefix(name, "Retail.OrderHistory.") && strings.HasSuffix(name, ".csv")
+}
+
 // DiscoverDirectory returns unique regular CSV files beneath root in canonical order.
 func DiscoverDirectory(ctx context.Context, root string, limits Limits) ([]SourceFile, error) {
 	if err := limits.validate(); err != nil {
@@ -46,8 +54,7 @@ func DiscoverDirectory(ctx context.Context, root string, limits Limits) ([]Sourc
 		if !entryInfo.Mode().IsRegular() {
 			return newError(CodeInvalid, ErrInvalid)
 		}
-		if !strings.HasPrefix(filepath.Base(path), "Retail.OrderHistory.") ||
-			!strings.HasSuffix(filepath.Base(path), ".csv") {
+		if !IsOrderHistoryFile(path) {
 			return nil
 		}
 		if len(files) == limits.Files {

@@ -787,6 +787,11 @@ export interface components {
       /** Format: int64 */
       inserted: number
       no_op: boolean
+      /**
+       * Format: int64
+       * @description Purchases skipped because they are not in the profile's currency
+       */
+      other_currency: number
       /** Format: int64 */
       removed_operations: number
       /** Format: int64 */

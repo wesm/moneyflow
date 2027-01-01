@@ -123,6 +123,10 @@ components:
           type: integer
         no_op:
           type: boolean
+        other_currency:
+          description: Purchases skipped because they are not in the profile's currency
+          format: int64
+          type: integer
         removed_operations:
           format: int64
           type: integer
@@ -151,6 +155,7 @@ components:
         - restored
         - retired
         - unchanged
+        - other_currency
         - removed_operations
         - removed_targets
         - no_op
