@@ -29,7 +29,8 @@ Demo data stays separate from your profiles and is deleted when the server stops
 ## Common tasks
 
 Text fields and dialogs take the keys while they have focus. Browser Back and Forward return to
-earlier views but don't restore a selection.
+earlier views but don't restore a selection. They close an open merchant or category editor, or a
+delete confirmation, without changing anything.
 
 | Task | Key | Mouse or touch |
 | --- | --- | --- |
