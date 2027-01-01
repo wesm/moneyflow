@@ -1,7 +1,10 @@
 <script lang="ts">
   import { Button, Spinner, StatusBar, TextInput, ThemeToggle, TopBar } from '@kenn-io/kit-ui'
 
-  import type { AmazonImportController } from '../../lib/controller/amazon-import.svelte'
+  import {
+    isOrderHistoryFile,
+    type AmazonImportController,
+  } from '../../lib/controller/amazon-import.svelte'
 
   interface Props {
     controller: AmazonImportController
@@ -34,6 +37,22 @@
     }
     localProblem = ''
     await controller.start({ currency }, taxonomySource)
+  }
+
+  function chooseSource(mode: 'files' | 'directory'): void {
+    if (mode === sourceMode) return
+    sourceMode = mode
+    // The new picker starts empty, so nothing chosen in the other one may be imported.
+    selectedFiles = []
+    localProblem = ''
+  }
+
+  // An export also holds photos, returns and other records. Only the orders are sent.
+  function chooseFiles(files: FileList | null): void {
+    const chosen = Array.from(files ?? [])
+    selectedFiles = chosen.filter(isOrderHistoryFile)
+    localProblem =
+      chosen.length > 0 && selectedFiles.length === 0 ? 'No order history in that selection.' : ''
   }
 
   async function importFiles(): Promise<void> {
@@ -108,10 +127,14 @@
         </form>
       {:else if controller.state.phase === 'source' || controller.state.phase === 'uploading'}
         <h1 id="amazon-import-title">Choose order-history CSV files</h1>
+        <p>
+          Unzip Amazon's export, then choose Order History.csv in Your Amazon Orders, or the whole
+          directory.
+        </p>
         <p>Files are copied into private staging and removed after the atomic import attempt.</p>
         <div class="profile-actions" aria-label="Amazon import source">
-          <Button onclick={() => (sourceMode = 'files')}>Files</Button>
-          <Button onclick={() => (sourceMode = 'directory')}>Directory</Button>
+          <Button onclick={() => chooseSource('files')}>Files</Button>
+          <Button onclick={() => chooseSource('directory')}>Directory</Button>
         </div>
         {#if sourceMode === 'files'}
           <label for="amazon-files">Amazon CSV files</label>
@@ -120,7 +143,7 @@
             type="file"
             accept=".csv,text/csv"
             multiple
-            onchange={(event) => (selectedFiles = Array.from(event.currentTarget.files ?? []))}
+            onchange={(event) => chooseFiles(event.currentTarget.files)}
           />
         {:else}
           <label for="amazon-directory">Amazon export directory</label>
@@ -130,7 +153,7 @@
             accept=".csv,text/csv"
             multiple
             webkitdirectory={true}
-            onchange={(event) => (selectedFiles = Array.from(event.currentTarget.files ?? []))}
+            onchange={(event) => chooseFiles(event.currentTarget.files)}
           />
         {/if}
         <p>
@@ -177,6 +200,12 @@
             <dt>Retired</dt>
             <dd>{controller.state.snapshot?.result.retired ?? 0}</dd>
           </div>
+          {#if (controller.state.snapshot?.result.other_currency ?? 0) > 0}
+            <div>
+              <dt>Skipped, other currency</dt>
+              <dd>{controller.state.snapshot?.result.other_currency}</dd>
+            </div>
+          {/if}
         </dl>
         {#if (controller.state.snapshot?.result.removed_operations ?? 0) > 0 || (controller.state.snapshot?.result.removed_targets ?? 0) > 0}
           <p class="editing-error" role="alert">

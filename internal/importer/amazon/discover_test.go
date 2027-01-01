@@ -25,6 +25,20 @@ func TestDiscoverDirectoryReturnsCanonicalAmazonFiles(t *testing.T) {
 	assert.Equal(t, "nested/Retail.OrderHistory.2.csv", files[1].RelativeName)
 }
 
+func TestDiscoverDirectoryFindsOnlyOrdersInTheCurrentAmazonExport(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	orders := filepath.Join(root, "Your Amazon Orders")
+	require.NoError(t, os.Mkdir(orders, 0o700))
+	writeSource(t, filepath.Join(orders, "Order History.csv"), "orders")
+	writeSource(t, filepath.Join(orders, "Digital Content Orders.csv"), "digital")
+
+	files, err := DiscoverDirectory(context.Background(), root, ProductionLimits)
+	require.NoError(t, err)
+	require.Len(t, files, 1)
+	assert.Equal(t, "Your Amazon Orders/Order History.csv", files[0].RelativeName)
+}
+
 func TestDiscoverDirectoryRejectsDuplicateContents(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()

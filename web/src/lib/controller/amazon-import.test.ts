@@ -134,6 +134,23 @@ describe('Amazon import controller', () => {
     expect(transport.execute).toHaveBeenCalledWith('attempt-example', '2')
   })
 
+  it('closes an import the server refused without an attempt in its answer', async () => {
+    const transport = transportStub()
+    transport.execute.mockRejectedValueOnce(new Error('unreadable file'))
+    transport.status.mockResolvedValueOnce(status({ state: 'failed', state_version: '4' }))
+    transport.cancel.mockRejectedValue(new Error('the attempt already ended'))
+    const controller = createAmazonImportController({ transport })
+    await controller.start({ currency: 'USD' })
+    await controller.upload([new File(['bad'], 'Order History.csv')])
+
+    expect(await controller.execute()).toBe(false)
+    expect(controller.state.phase).toBe('failed')
+    expect(controller.state.problem).toBe('Amazon order history could not be imported.')
+
+    expect(await controller.cancel()).toBe(true)
+    expect(controller.state.phase).toBe('canceled')
+  })
+
   it('closes a terminal failed attempt without asking the server to cancel it', async () => {
     const transport = transportStub({
       execute: status({
@@ -170,6 +187,7 @@ function transportStub(overrides: { execute?: AmazonImportStatus } = {}) {
             restored: 0,
             retired: 0,
             unchanged: 0,
+            other_currency: 0,
             removed_operations: 0,
             removed_targets: 0,
             no_op: false,
@@ -196,6 +214,7 @@ function status(overrides: Partial<AmazonImportStatus> = {}): AmazonImportStatus
       restored: 0,
       retired: 0,
       unchanged: 0,
+      other_currency: 0,
       removed_operations: 0,
       removed_targets: 0,
       no_op: false,

@@ -55,12 +55,12 @@ func TestAmazonImportStatusIsCoordinateBlind(t *testing.T) {
 	assert.Contains(t, response.Body.String(), string(amazonimport.CodeImportInvalid))
 }
 
-func TestAmazonImportStatusReportsRemovedPendingIntentCounts(t *testing.T) {
+func TestAmazonImportStatusReportsSkippedOrdersAndRemovedPendingIntentCounts(t *testing.T) {
 	t.Parallel()
 	coordinator := &apiAmazonImportFake{snapshot: amazonimport.Snapshot{
 		AttemptID: "attempt_example", ProfileID: testProfileID, State: amazonimport.StateComplete,
 		StateVersion: 4, Result: app.AmazonImportResult{
-			Revision: 5, RemovedJournalOperations: 2, RemovedJournalTargets: 7,
+			Revision: 5, OtherCurrency: 3, RemovedJournalOperations: 2, RemovedJournalTargets: 7,
 		},
 	}}
 	server := newAmazonImportAPIServer(t, coordinator)
@@ -70,6 +70,7 @@ func TestAmazonImportStatusReportsRemovedPendingIntentCounts(t *testing.T) {
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	assert.Contains(t, response.Body.String(), `"removed_operations":2`)
 	assert.Contains(t, response.Body.String(), `"removed_targets":7`)
+	assert.Contains(t, response.Body.String(), `"other_currency":3`)
 }
 
 func TestAmazonImportOpenAPIIncludesAttemptLifecycle(t *testing.T) {

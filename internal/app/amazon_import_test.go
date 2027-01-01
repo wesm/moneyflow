@@ -53,7 +53,7 @@ func TestAmazonImportInstallsPristineSQLiteProfileAndReopens(t *testing.T) {
 	request := AmazonImportRequest{
 		Candidate: amazon.Candidate{
 			Rows: []amazon.Row{row}, ObservedOrderIDs: []string{"order-a"},
-			FileCount: 1, LogicalRecordCount: 1, Digest: amazonDigest("d"),
+			FileCount: 1, LogicalRecordCount: 3, OtherCurrencyRecordCount: 2, Digest: amazonDigest("d"),
 		},
 		Settings: amazon.Settings{Currency: "USD", Scale: 2}, ImportedAt: now,
 	}
@@ -61,6 +61,7 @@ func TestAmazonImportInstallsPristineSQLiteProfileAndReopens(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, uint64(1), first.Revision)
 	assert.Equal(t, 1, first.Inserted)
+	assert.Equal(t, 2, first.OtherCurrency)
 	service, err := NewProfileService(ctx, profile)
 	require.NoError(t, err)
 	assert.Equal(t, uint64(1), service.Revision())

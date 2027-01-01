@@ -1,3 +1,7 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { expect, test, type Page } from '@playwright/test'
 
 import { startOnboardingE2EServer } from '../scripts/e2e-server'
@@ -132,6 +136,82 @@ test('a profile of cancelled orders opens in its currency once a reimport brings
 
     await expect(page.getByRole('region', { name: 'Charts' })).toBeVisible()
     await expect(page).toHaveURL(/[?&]cur=USD%3A2(&|$)/)
+  } finally {
+    await server.stop()
+  }
+})
+
+test('imports the orders out of a whole unzipped Amazon export', async ({ page }) => {
+  const server = await startOnboardingE2EServer()
+  const root = await mkdtemp(join(tmpdir(), 'amazon-export-'))
+  try {
+    const orders = join(root, 'Your Amazon Orders')
+    await mkdir(orders)
+    await writeFile(
+      join(orders, 'Order History.csv'),
+      `ASIN,Currency,Order Date,Order ID,Order Status,Original Quantity,Product Name,Shipment Status,Total Amount,Unit Price,Website
+ASIN-EXAMPLE,USD,2026-08-19T14:15:16Z,order-example,Closed,1,Example Product,Shipped,12.34,11.50,Amazon.com
+ASIN-FOREIGN,EUR,2026-08-20T14:15:16Z,order-foreign,Closed,1,Example Foreign Product,Shipped,20.00,20.00,Amazon.de
+`,
+    )
+    await writeFile(join(orders, 'Digital Content Orders.csv'), 'ASIN\nASIN-DIGITAL\n')
+
+    await page.goto(server.url)
+    await page.keyboard.press('a')
+    await page.keyboard.press('a')
+    await page.getByLabel('Profile name').fill('Amazon Orders')
+    await page.getByLabel('Profile name').press('Enter')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByLabel('Amazon CSV files').setInputFiles({
+      name: 'Digital Content Orders.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('ASIN\nASIN-DIGITAL\n'),
+    })
+    await expect(page.getByRole('alert')).toHaveText('No order history in that selection.')
+    await page.getByLabel('Amazon CSV files').setInputFiles(join(orders, 'Order History.csv'))
+    await expect(page.getByText('1 file selected.')).toBeVisible()
+    await page.getByRole('button', { name: 'Directory' }).click()
+    await expect(page.getByText('0 files selected.')).toBeVisible()
+    await page.getByLabel('Amazon export directory').setInputFiles(root)
+    await expect(page.getByText('1 file selected.')).toBeVisible()
+    await page.getByRole('button', { name: 'Import' }).click()
+
+    await expect(page.getByRole('heading', { name: 'Amazon import complete' })).toBeVisible()
+    await expect(page.locator('dl > div', { hasText: 'Inserted' })).toContainText('1')
+    await expect(page.locator('dl > div', { hasText: 'Skipped, other currency' })).toContainText(
+      '1',
+    )
+    await page.getByRole('button', { name: 'Open profile' }).click()
+    await page.keyboard.press('d')
+    const grid = page.getByRole('grid', { name: 'Financial results' })
+    await expect(grid).toContainText('Example Product')
+    await expect(grid).toContainText('-12.34')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+    await server.stop()
+  }
+})
+
+test('an import refused as a whole can be closed', async ({ page }) => {
+  const server = await startOnboardingE2EServer()
+  try {
+    await page.goto(server.url)
+    await page.keyboard.press('a')
+    await page.keyboard.press('a')
+    await page.getByLabel('Profile name').fill('Amazon Orders')
+    await page.getByLabel('Profile name').press('Enter')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await importOrders(page, amazonCSV)
+    await page.getByRole('link', { name: 'Import Amazon orders' }).click()
+    await page.getByLabel('Amazon CSV files').setInputFiles({
+      name: 'Order History.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('ASIN\nASIN-EXAMPLE\n'),
+    })
+    await page.getByRole('button', { name: 'Import' }).click()
+    await expect(page.getByRole('heading', { name: 'Amazon import needs attention' })).toBeVisible()
+    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('grid', { name: 'Financial results' })).toBeVisible()
   } finally {
     await server.stop()
   }

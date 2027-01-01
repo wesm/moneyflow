@@ -125,6 +125,11 @@ export function createAmazonImportController(options: {
       install(await options.transport.execute(snapshot.attempt_id, snapshot.state_version))
       return state.phase === 'complete'
     } catch (error) {
+      // The attempt moved on when it ended, and closing it needs to know that.
+      await options.transport
+        .status(snapshot.attempt_id)
+        .then(install)
+        .catch(() => undefined)
       fail(error, 'Amazon order history could not be imported.')
       return false
     } finally {
@@ -276,6 +281,11 @@ function failureMessage(snapshot: AmazonImportStatus): string {
     return `${snapshot.coordinate.relative_filename}, record ${snapshot.coordinate.record}${column}: ${snapshot.coordinate.reason}`
   }
   return snapshot.failure_code || 'Amazon import failed.'
+}
+
+/** Whether a file has a name Amazon gives to order history, in current or older exports. */
+export function isOrderHistoryFile(file: File): boolean {
+  return file.name === 'Order History.csv' || /^Retail\.OrderHistory\..*\.csv$/.test(file.name)
 }
 
 function relativeName(file: File): string {
