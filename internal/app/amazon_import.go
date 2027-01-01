@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strconv"
@@ -40,9 +41,23 @@ type AmazonImportResult struct {
 	Revision                             uint64
 	Inserted, Updated, Restored, Retired int
 	Unchanged                            int
-	RemovedJournalTargets                int
-	RemovedJournalOperations             int
-	NoOp                                 bool
+	// OtherCurrency counts purchases skipped because they are not in the profile's currency.
+	OtherCurrency            int
+	RemovedJournalTargets    int
+	RemovedJournalOperations int
+	NoOp                     bool
+}
+
+// SkippedNotice says how many purchases the import left out, or is empty for none.
+func (result AmazonImportResult) SkippedNotice() string {
+	switch result.OtherCurrency {
+	case 0:
+		return ""
+	case 1:
+		return "Skipped 1 purchase in another currency."
+	default:
+		return fmt.Sprintf("Skipped %d purchases in other currencies.", result.OtherCurrency)
+	}
 }
 
 // ImportAmazon installs a parsed candidate against the freshest durable profile state.
@@ -96,6 +111,7 @@ func ImportAmazonProfile(ctx context.Context, profile store.Profile, request Ama
 		Revision: commit.Revision, Inserted: history.InsertedCount, Updated: history.UpdatedCount,
 		Restored: history.RestoredCount, Retired: history.RetiredCount,
 		Unchanged:                history.UnchangedCount,
+		OtherCurrency:            request.Candidate.OtherCurrencyRecordCount,
 		RemovedJournalTargets:    history.RemovedJournalTargets,
 		RemovedJournalOperations: history.RemovedJournalOperations,
 		NoOp:                     !commit.SemanticChange,

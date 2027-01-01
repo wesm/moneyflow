@@ -14,8 +14,12 @@ changes commit to the local profile only. Reimporting an export keeps those edit
 
 1. Request your order history through Amazon's account privacy tools.
 2. Download the prepared archive and unzip it.
-3. Use the original files named `Retail.OrderHistory.*.csv`, including the ones in numbered
-   subdirectories. A ZIP file is not an import source.
+3. Use `Your Amazon Orders/Order History.csv`. Exports made before Amazon renamed it hold files
+   named `Retail.OrderHistory.*.csv` instead, some in numbered subdirectories; Moneyflow reads
+   both. A ZIP file is not an import source.
+
+The export also holds returns, digital orders, and delivery photos. Moneyflow reads only the
+order history, so you can choose the whole unzipped directory.
 
 Keep the original exports. You need them to rebuild a profile, and they do not contain edits
 made in Moneyflow. Existing Python users should read [moving to Go](../getting-started/transition.md).
@@ -49,7 +53,9 @@ Rename it with `moneyflow profile rename --profile Amazon --name "Amazon Orders"
 
 Amounts use the profile's currency and scale: USD with scale 2 stores `12.34` as exactly
 `1234` minor units. Those settings cannot change after the first successful import.
-Conflicting currencies reject the whole import; use separate profiles.
+One export can hold orders from Amazon sites in several countries. Moneyflow imports those in the
+profile's currency and reports how many it skipped; import the same export into another profile to
+see them. An export with nothing in the profile's currency is rejected.
 
 To copy another profile's committed categories and groups on the first import, add
 `--clone-taxonomy-from NAME_OR_ID`. This is a one-time copy, not ongoing synchronization.
@@ -68,7 +74,8 @@ sidebar. You can also repeat the import command with the same profile.
 - Existing identities keep their local edits through status updates and unambiguous corrections.
 - Orders in the new export are reconciled from that export.
 - Orders absent from the export are kept, so importing a shorter period does not erase history.
-- Cancelled rows can retire items from the same order.
+- Cancelled rows can retire items from the same order. So can an item with quantity 0 and no
+  charge, which Amazon leaves in an order it never shipped.
 - Invalid rows stop the import before it changes the profile.
 
 Moneyflow never refreshes Amazon data on its own. Import results report inserted, updated,
@@ -104,9 +111,11 @@ convert currencies.
 
 ## What files are accepted?
 
-Required columns are `Order ID`, `Order Date`, `Product Name`, `Quantity`, `Total Owed`,
-`Order Status`, and `Shipment Status`. Optional columns include `ASIN`, `Unit Price`, and
-`Currency`. A blank quantity means 1. A missing ASIN gets a derived item identity. Amounts are
+Required columns are `Order ID`, `Order Date`, `Product Name`, `Order Status`,
+`Shipment Status`, `Original Quantity` or the older `Quantity`, and `Total Amount` or the older
+`Total Owed`. Optional columns include `ASIN`, `Unit Price`, and `Currency`. A blank quantity
+means 1. A missing ASIN gets a derived item identity. Tabs and other control characters in
+product names are cleaned. Amounts are
 parsed exactly; values Moneyflow cannot represent are rejected. Zeros beyond the currency's
 decimal places are dropped, so `1,000.00` reads as `1000` in JPY.
 

@@ -130,7 +130,11 @@ type Candidate struct {
 	LogicalRecordCount   int
 	BlankRecordCount     int
 	CancelledRecordCount int
-	Digest               string
+	// OtherCurrencyRecordCount counts records left out because they are not in the
+	// profile's currency.
+	OtherCurrencyRecordCount int
+	Digest                   string
+	firstOtherCurrency       error
 }
 
 // Progress contains counts-only parser progress safe for every renderer.

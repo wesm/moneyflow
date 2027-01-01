@@ -193,6 +193,9 @@ func (shell Shell) renderAmazonImport(frame *Frame, content Rect) {
 			shell.amazon.result.Restored, shell.amazon.result.Retired,
 		)
 		frame.PutText(x, content.Y+4, Truncate(message, width), shell.palette.Heading)
+		if notice := shell.amazon.result.SkippedNotice(); notice != "" {
+			frame.PutText(x, content.Y+5, Truncate(notice, width), shell.palette.Text)
+		}
 		if shell.amazon.result.RemovedJournalOperations > 0 ||
 			shell.amazon.result.RemovedJournalTargets > 0 {
 			operationWord := "operations"

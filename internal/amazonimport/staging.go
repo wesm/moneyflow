@@ -30,8 +30,7 @@ func validateUploads(files []Upload, limits amazon.Limits) error {
 		name := filepath.ToSlash(upload.RelativeName)
 		if upload.Reader == nil || name == "" || name == "." || strings.HasPrefix(name, "/") ||
 			name == ".." || strings.HasPrefix(name, "../") || strings.Contains(name, "/../") ||
-			!strings.HasPrefix(filepath.Base(name), "Retail.OrderHistory.") ||
-			!strings.HasSuffix(filepath.Base(name), ".csv") {
+			!amazon.IsOrderHistoryFile(name) {
 			return newError(CodeImportInvalid, errors.New("upload name is invalid"))
 		}
 		if _, duplicate := names[name]; duplicate {

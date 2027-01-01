@@ -61,6 +61,7 @@ type AmazonImportResultResponse struct {
 	Restored          int    `json:"restored"`
 	Retired           int    `json:"retired"`
 	Unchanged         int    `json:"unchanged"`
+	OtherCurrency     int    `json:"other_currency" doc:"Purchases skipped because they are not in the profile's currency"`
 	RemovedOperations int    `json:"removed_operations"`
 	RemovedTargets    int    `json:"removed_targets"`
 	NoOp              bool   `json:"no_op"`
@@ -205,7 +206,7 @@ func amazonAttemptVersion(body AmazonImportAttemptBody) (uint64, error) {
 }
 
 func amazonSnapshotOutput(snapshot amazonimport.Snapshot, coordinate *amazon.Coordinate) *amazonImportOutput {
-	response := AmazonImportStatusResponse{Version: AmazonImportWireVersion, AttemptID: snapshot.AttemptID, ProfileID: snapshot.ProfileID, State: snapshot.State, StateVersion: strconv.FormatUint(snapshot.StateVersion, 10), Progress: snapshot.Progress, FailureCode: string(snapshot.Failure.Code), Result: AmazonImportResultResponse{Revision: strconv.FormatUint(snapshot.Result.Revision, 10), Inserted: snapshot.Result.Inserted, Updated: snapshot.Result.Updated, Restored: snapshot.Result.Restored, Retired: snapshot.Result.Retired, Unchanged: snapshot.Result.Unchanged, RemovedOperations: snapshot.Result.RemovedJournalOperations, RemovedTargets: snapshot.Result.RemovedJournalTargets, NoOp: snapshot.Result.NoOp}}
+	response := AmazonImportStatusResponse{Version: AmazonImportWireVersion, AttemptID: snapshot.AttemptID, ProfileID: snapshot.ProfileID, State: snapshot.State, StateVersion: strconv.FormatUint(snapshot.StateVersion, 10), Progress: snapshot.Progress, FailureCode: string(snapshot.Failure.Code), Result: AmazonImportResultResponse{Revision: strconv.FormatUint(snapshot.Result.Revision, 10), Inserted: snapshot.Result.Inserted, Updated: snapshot.Result.Updated, Restored: snapshot.Result.Restored, Retired: snapshot.Result.Retired, Unchanged: snapshot.Result.Unchanged, OtherCurrency: snapshot.Result.OtherCurrency, RemovedOperations: snapshot.Result.RemovedJournalOperations, RemovedTargets: snapshot.Result.RemovedJournalTargets, NoOp: snapshot.Result.NoOp}}
 	if coordinate != nil {
 		response.Coordinate = &AmazonImportCoordinate{RelativeFilename: coordinate.RelativeFilename, Record: coordinate.Record, Column: coordinate.Column, Reason: coordinate.Reason}
 	}

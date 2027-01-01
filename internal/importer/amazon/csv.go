@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/wesm/moneyflow/internal/domain"
@@ -19,9 +20,31 @@ import (
 )
 
 var requiredHeaders = []string{
-	"Order ID", "Order Date", "Product Name", "Quantity", "Total Owed",
-	"Order Status", "Shipment Status",
+	"Order ID", "Order Date", "Product Name", "Order Status", "Shipment Status",
 }
+
+// Amazon has renamed these columns without changing what they hold. The older
+// name comes first.
+var (
+	quantityHeaders = []string{"Quantity", "Original Quantity"}
+	totalHeaders    = []string{"Total Owed", "Total Amount"}
+)
+
+// columns locates one file's fields and keeps the names it uses for renamed ones.
+type columns struct {
+	indexes  map[string]int
+	quantity string
+	total    string
+}
+
+// rowKind says what the importer does with one record.
+type rowKind int
+
+const (
+	rowPurchase rowKind = iota
+	rowCancelled
+	rowOtherCurrency
+)
 
 // Parse validates and normalizes a complete bounded Amazon order-history candidate.
 func Parse(
@@ -69,6 +92,9 @@ func Parse(
 	}
 	slices.Sort(candidate.ObservedOrderIDs)
 	if len(candidate.Rows) == 0 && len(candidate.ObservedOrderIDs) == 0 {
+		if candidate.firstOtherCurrency != nil {
+			return Candidate{}, candidate.firstOtherCurrency
+		}
 		return Candidate{}, newError(CodeEmpty, ErrEmpty)
 	}
 	digestFields := []string{"amazon-candidate-v1"}
@@ -125,7 +151,7 @@ func parseFile(
 	if len(header) > 0 {
 		header[0] = strings.TrimPrefix(header[0], "\ufeff")
 	}
-	indexes, err := validateHeaders(header, limits)
+	located, err := locateColumns(header, limits)
 	if err != nil {
 		return err
 	}
@@ -162,23 +188,32 @@ func parseFile(
 			candidate.BlankRecordCount++
 			continue
 		}
-		row, cancelled, parseErr := parseRow(source.RelativeName, record, fields, indexes, settings)
+		row, kind, parseErr := parseRow(source.RelativeName, record, fields, located, settings)
 		if parseErr != nil {
 			return parseErr
+		}
+		if kind == rowOtherCurrency {
+			if candidate.firstOtherCurrency == nil {
+				candidate.firstOtherCurrency = coordinateError(
+					source.RelativeName, record, "Currency", "currency_mismatch", ErrInvalid,
+				)
+			}
+			candidate.OtherCurrencyRecordCount++
+			continue
 		}
 		observed[row.OrderID] = struct{}{}
 		if observedSources[row.OrderID] == nil {
 			observedSources[row.OrderID] = make(map[string][]orderObservation)
 		}
 		fingerprint := row.FullFingerprint
-		if cancelled {
+		if kind == rowCancelled {
 			fingerprint = "cancelled"
 		}
 		observedSources[row.OrderID][source.RelativeName] = append(
 			observedSources[row.OrderID][source.RelativeName],
 			orderObservation{fingerprint: fingerprint, record: record},
 		)
-		if cancelled {
+		if kind == rowCancelled {
 			candidate.CancelledRecordCount++
 			continue
 		}
@@ -245,37 +280,51 @@ func overlappingOrderError(source string, observations []orderObservation) error
 	return coordinateError(source, record, "", "overlapping_order_conflict", ErrInvalid)
 }
 
-func validateHeaders(headers []string, limits Limits) (map[string]int, error) {
+func locateColumns(headers []string, limits Limits) (columns, error) {
 	if len(headers) == 0 || len(headers) > limits.Columns {
-		return nil, newError(CodeInvalid, ErrInvalid)
+		return columns{}, newError(CodeInvalid, ErrInvalid)
 	}
 	indexes := make(map[string]int, len(headers))
 	for index, header := range headers {
 		if !utf8.ValidString(header) {
-			return nil, newError(CodeInvalid, ErrInvalid)
+			return columns{}, newError(CodeInvalid, ErrInvalid)
 		}
 		if _, duplicate := indexes[header]; duplicate {
-			return nil, newError(CodeInvalid, ErrInvalid)
+			return columns{}, newError(CodeInvalid, ErrInvalid)
 		}
 		indexes[header] = index
 	}
 	for _, required := range requiredHeaders {
 		if _, ok := indexes[required]; !ok {
-			return nil, newError(CodeInvalid, ErrInvalid)
+			return columns{}, newError(CodeInvalid, ErrInvalid)
 		}
 	}
-	return indexes, nil
+	located := columns{indexes: indexes}
+	for _, renamed := range []struct {
+		column *string
+		names  []string
+	}{{&located.quantity, quantityHeaders}, {&located.total, totalHeaders}} {
+		index := slices.IndexFunc(renamed.names, func(name string) bool {
+			_, ok := indexes[name]
+			return ok
+		})
+		if index < 0 {
+			return columns{}, newError(CodeInvalid, ErrInvalid)
+		}
+		*renamed.column = renamed.names[index]
+	}
+	return located, nil
 }
 
 func parseRow(
 	filename string,
 	record int,
 	fields []string,
-	indexes map[string]int,
+	located columns,
 	settings Settings,
-) (Row, bool, error) {
+) (Row, rowKind, error) {
 	value := func(name string) string {
-		index, ok := indexes[name]
+		index, ok := located.indexes[name]
 		if !ok || index >= len(fields) {
 			return ""
 		}
@@ -283,42 +332,49 @@ func parseRow(
 	}
 	orderID, err := domain.NormalizeDisplayLabel(value("Order ID"))
 	if err != nil {
-		return Row{}, false, coordinateError(filename, record, "Order ID", "invalid_order_id", ErrInvalid)
+		return Row{}, 0, coordinateError(filename, record, "Order ID", "invalid_order_id", ErrInvalid)
 	}
 	status, err := domain.NormalizeDisplayLabel(value("Order Status"))
 	if err != nil {
-		return Row{}, false, coordinateError(filename, record, "Order Status", "invalid_status", ErrInvalid)
+		return Row{}, 0, coordinateError(filename, record, "Order Status", "invalid_status", ErrInvalid)
 	}
 	if status == "Cancelled" {
-		return Row{OrderID: orderID, OrderStatus: status}, true, nil
-	}
-	date, err := parseOrderDate(value("Order Date"))
-	if err != nil {
-		return Row{}, false, coordinateError(filename, record, "Order Date", "invalid_date", ErrInvalid)
-	}
-	product, err := domain.NormalizeDisplayLabel(value("Product Name"))
-	if err != nil {
-		return Row{}, false, coordinateError(filename, record, "Product Name", "invalid_product", ErrInvalid)
-	}
-	quantity, err := parseQuantity(value("Quantity"))
-	if err != nil {
-		return Row{}, false, coordinateError(filename, record, "Quantity", "invalid_quantity", ErrInvalid)
-	}
-	amount, err := parseAmazonMoney(value("Total Owed"), settings.Currency, settings.Scale)
-	if err != nil || amount.Minor == math.MinInt64 {
-		return Row{}, false, coordinateError(filename, record, "Total Owed", "invalid_money", ErrInvalid)
-	}
-	amount.Minor = -amount.Minor
-	shipment, err := domain.NormalizeDisplayLabel(value("Shipment Status"))
-	if err != nil {
-		return Row{}, false, coordinateError(filename, record, "Shipment Status", "invalid_status", ErrInvalid)
+		return Row{OrderID: orderID, OrderStatus: status}, rowCancelled, nil
 	}
 	currency := value("Currency")
 	if currency == "" {
 		currency = string(settings.Currency)
 	}
+	if !domain.IsValidCurrency(domain.Currency(currency)) {
+		return Row{}, 0, coordinateError(filename, record, "Currency", "invalid_currency", ErrInvalid)
+	}
 	if currency != string(settings.Currency) {
-		return Row{}, false, coordinateError(filename, record, "Currency", "currency_mismatch", ErrInvalid)
+		return Row{}, rowOtherCurrency, nil
+	}
+	date, err := parseOrderDate(value("Order Date"))
+	if err != nil {
+		return Row{}, 0, coordinateError(filename, record, "Order Date", "invalid_date", ErrInvalid)
+	}
+	product, err := domain.NormalizeDisplayLabel(strings.Map(withoutControl, value("Product Name")))
+	if err != nil {
+		return Row{}, 0, coordinateError(filename, record, "Product Name", "invalid_product", ErrInvalid)
+	}
+	amount, amountErr := parseAmazonMoney(value(located.total), settings.Currency, settings.Scale)
+	if value(located.quantity) == "0" && amountErr == nil && amount.Minor == 0 {
+		// Amazon never shipped or charged for this item, but left its order closed.
+		return Row{OrderID: orderID, OrderStatus: status}, rowCancelled, nil
+	}
+	quantity, err := parseQuantity(value(located.quantity))
+	if err != nil {
+		return Row{}, 0, coordinateError(filename, record, located.quantity, "invalid_quantity", ErrInvalid)
+	}
+	if amountErr != nil || amount.Minor == math.MinInt64 {
+		return Row{}, 0, coordinateError(filename, record, located.total, "invalid_money", ErrInvalid)
+	}
+	amount.Minor = -amount.Minor
+	shipment, err := domain.NormalizeDisplayLabel(value("Shipment Status"))
+	if err != nil {
+		return Row{}, 0, coordinateError(filename, record, "Shipment Status", "invalid_status", ErrInvalid)
 	}
 	asin := strings.TrimSpace(value("ASIN"))
 	asinless := ""
@@ -326,14 +382,14 @@ func parseRow(
 		asin = ""
 		asinless, err = ASINLessKey(product)
 		if err != nil {
-			return Row{}, false, coordinateError(filename, record, "ASIN", "invalid_asin", ErrInvalid)
+			return Row{}, 0, coordinateError(filename, record, "ASIN", "invalid_asin", ErrInvalid)
 		}
 	}
 	var unitPrice *int64
 	if raw := value("Unit Price"); raw != "" {
 		unit, unitErr := parseAmazonMoney(raw, settings.Currency, settings.Scale)
 		if unitErr != nil {
-			return Row{}, false, coordinateError(filename, record, "Unit Price", "invalid_money", ErrInvalid)
+			return Row{}, 0, coordinateError(filename, record, "Unit Price", "invalid_money", ErrInvalid)
 		}
 		unitPrice = &unit.Minor
 	}
@@ -346,11 +402,24 @@ func parseRow(
 	}
 	fingerprints, err := Fingerprints(row)
 	if err != nil {
-		return Row{}, false, coordinateError(filename, record, "", "invalid_identity", ErrInvalid)
+		return Row{}, 0, coordinateError(filename, record, "", "invalid_identity", ErrInvalid)
 	}
 	row.IdentityFingerprint = fingerprints.Identity
 	row.FullFingerprint = fingerprints.Full
-	return row, false, nil
+	return row, rowPurchase, nil
+}
+
+// withoutControl turns tabs and line breaks into spaces and drops other control
+// characters, for use with strings.Map.
+func withoutControl(character rune) rune {
+	switch {
+	case !unicode.IsControl(character):
+		return character
+	case unicode.IsSpace(character):
+		return ' '
+	default:
+		return -1
+	}
 }
 
 func parseOrderDate(value string) (domain.Date, error) {
