@@ -41,6 +41,10 @@ func (model *Model) routeSearch(message tea.KeyPressMsg) tea.Cmd {
 		model.overlay = overlayNone
 		return nil
 	}
+	return model.updateSearchInput(message)
+}
+
+func (model *Model) updateSearchInput(message tea.Msg) tea.Cmd {
 	updated, command := model.search.input.Update(message)
 	changed := updated.Value() != model.search.input.Value()
 	model.search.input = updated

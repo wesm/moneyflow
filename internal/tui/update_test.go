@@ -165,7 +165,6 @@ func TestUpdateQuitRespectsTextInputOverlays(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t, app.NewSession())
-	model.width, model.height = 20, 5
 	updated, command := model.Update(keyRune('q'))
 	model = updated.(Model)
 	assert.Nil(t, command)

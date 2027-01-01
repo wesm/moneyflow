@@ -9,6 +9,10 @@ import (
 	"github.com/wesm/moneyflow/internal/app"
 )
 
+// noEditorChoice marks an editor where the user has neither typed nor moved to a choice yet, so
+// Enter must not pick one.
+const noEditorChoice = -1
+
 type editorSnapshot struct {
 	session   app.Session
 	selection app.SelectionValue

@@ -14,7 +14,7 @@ import (
 // RenderScreen composes the current service result into a deterministic cell frame.
 func (model Model) RenderScreen() RenderedScreen {
 	frame := NewFrame(model.width, model.height, cellFromStyle(" ", model.palette.Background))
-	if model.width < minimumWidth || model.height < minimumHeight {
+	if model.tooSmall() {
 		return model.renderResize(frame)
 	}
 
@@ -507,6 +507,10 @@ func checkbox(checked bool) string {
 		return "[x]"
 	}
 	return "[ ]"
+}
+
+func (model Model) tooSmall() bool {
+	return model.width < minimumWidth || model.height < minimumHeight
 }
 
 func (model Model) renderResize(frame Frame) RenderedScreen {

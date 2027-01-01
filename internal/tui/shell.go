@@ -519,7 +519,7 @@ func (shell Shell) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return shell, nil
 	case tea.PasteMsg:
-		if input := shell.setupInput(); input != nil {
+		if input := shell.setupInput(); input != nil && !shell.setupHidden() {
 			var command tea.Cmd
 			*input, command = input.Update(message)
 			return shell, command
@@ -528,6 +528,9 @@ func (shell Shell) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		if message.Keystroke() == "ctrl+c" {
 			shell.err = shell.Close()
 			return shell, tea.Quit
+		}
+		if shell.setupHidden() {
+			return shell, nil
 		}
 		if shell.screen == shellSelector && (message.Keystroke() == "esc" || message.Keystroke() == "q") {
 			selection := shell.selector.update(message)

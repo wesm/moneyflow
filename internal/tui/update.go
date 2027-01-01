@@ -62,6 +62,13 @@ func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		if matched == app.ActionForceQuit {
 			return model, tea.Quit
 		}
+		if model.tooSmall() {
+			// The resize message hides everything a key could change.
+			if matched == app.ActionQuit {
+				return model, tea.Quit
+			}
+			return model, nil
+		}
 		if model.overlay == overlayExport && model.export.busy && message.Keystroke() == "esc" {
 			return model, model.routeExport(message)
 		}
@@ -85,8 +92,35 @@ func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			return model, model.openQuit()
 		}
 		return model, model.routeKey(message)
+	case tea.PasteMsg:
+		if model.tooSmall() || model.overlay == overlayNone || !model.refreshForInteraction() {
+			return model, nil
+		}
+		return model, model.routePaste(message)
 	}
 	return model, nil
+}
+
+// routePaste sends pasted text to the open dialog's text box. A dialog without one ignores it,
+// because there a letter is a command.
+func (model *Model) routePaste(message tea.PasteMsg) tea.Cmd {
+	switch model.overlay {
+	case overlaySearch:
+		return model.updateSearchInput(message)
+	case overlayFilters:
+		return model.updateFilterInput(message)
+	case overlayTimeChooser:
+		return model.updateTimeInput(message)
+	case overlayMerchantEditor:
+		return model.updateMerchantInput(message)
+	case overlayCategoryEditor:
+		return model.updateCategoryInput(message)
+	case overlayCategoryManager:
+		return model.updateTaxonomyInput(message, true)
+	case overlayGroupManager:
+		return model.updateTaxonomyInput(message, false)
+	}
+	return nil
 }
 
 func (model *Model) routeOverlay(message tea.KeyPressMsg) tea.Cmd {

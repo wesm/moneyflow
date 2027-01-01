@@ -85,6 +85,10 @@ func (model *Model) routeFilters(message tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 
+	return model.updateFilterInput(message)
+}
+
+func (model *Model) updateFilterInput(message tea.Msg) tea.Cmd {
 	var command tea.Cmd
 	switch model.filters.focus {
 	case filterStart:

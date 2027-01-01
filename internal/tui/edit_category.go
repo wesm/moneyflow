@@ -53,6 +53,7 @@ func (model *Model) openCategoryEditor() tea.Cmd {
 	model.category = categoryEditorState{
 		input: input, choices: catalog.Categories,
 		filtered: append([]app.EditorChoice(nil), catalog.Categories...),
+		selected: noEditorChoice,
 		groups:   catalog.Groups, original: model.editorSnapshot(),
 	}
 	model.overlay = overlayCategoryEditor
@@ -82,7 +83,11 @@ func (model *Model) routeCategoryEditor(message tea.KeyPressMsg) tea.Cmd {
 	case "tab":
 		return nil
 	}
-	if model.category.phase == categoryPhaseGroup {
+	return model.updateCategoryInput(message)
+}
+
+func (model *Model) updateCategoryInput(message tea.Msg) tea.Cmd {
+	if model.category.phase != categoryPhaseChoice {
 		return nil
 	}
 	updated, command := model.category.input.Update(message)
@@ -95,6 +100,9 @@ func (model *Model) routeCategoryEditor(message tea.KeyPressMsg) tea.Cmd {
 			model.category.filtered = append(model.category.filtered, app.EditorChoice{Label: fmt.Sprintf("Create %q", label)})
 		}
 		model.category.selected = 0
+		if label == "" {
+			model.category.selected = noEditorChoice
+		}
 		for index, choice := range model.category.filtered {
 			if strings.EqualFold(choice.Label, label) {
 				model.category.selected = index
@@ -131,7 +139,7 @@ func (model *Model) submitCategoryEditor() {
 	label := strings.TrimSpace(model.category.input.Value())
 	var destination app.EditorChoice
 	existing := false
-	if len(model.category.filtered) > 0 {
+	if model.category.selected >= 0 && len(model.category.filtered) > 0 {
 		destination = model.category.filtered[model.category.selected]
 		existing = destination.ID != ""
 		if existing {

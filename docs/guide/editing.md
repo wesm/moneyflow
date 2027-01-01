@@ -30,6 +30,8 @@ Merchant and category edits change only the transactions in the current view:
 - Editing one transaction inside a merchant changes only that transaction.
 - To rename a merchant everywhere, choose **whole merchant**. In the TUI, press Tab in the
   merchant editor. In the browser, use the [scope choice](#open-the-editor).
+- In the terminal, Enter needs a name you typed, pasted, or moved to. Keys other than `q` and
+  `Ctrl+C` do nothing while the window is smaller than 80x24.
 
 ## Apply an edit
 

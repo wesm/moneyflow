@@ -170,9 +170,8 @@ func TestTimeJumpAfterClearingPeriodFromGroupedView(t *testing.T) {
 func TestTimeJumpFromRootDetailRestoresList(t *testing.T) {
 	t.Parallel()
 	model := newTestModel(t, app.NewSession())
-	model.height = 12
 	model = press(t, model, keyRune('d'))
-	model.session.SetSearch("Merchant 0")
+	model.session.SetSearch("Merchant")
 	start, err := domain.ParseDate("2020-01-01")
 	require.NoError(t, err)
 	end, err := domain.ParseDate("2025-12-31")

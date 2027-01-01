@@ -106,15 +106,7 @@ func (model *Model) routeTaxonomyManager(message tea.KeyPressMsg, category bool)
 			manager.input.Blur()
 			return nil
 		}
-		updated, command := manager.input.Update(message)
-		changed := updated.Value() != manager.input.Value()
-		manager.input = updated
-		if changed {
-			manager.filtered = filterEditorChoices(manager.choices, updated.Value())
-			manager.selected = 0
-			manager.err = ""
-		}
-		return command
+		return model.updateTaxonomyInput(message, category)
 	}
 	switch key {
 	case "up":
@@ -139,6 +131,24 @@ func (model *Model) routeTaxonomyManager(message tea.KeyPressMsg, category bool)
 		model.beginTaxonomyAction(category, app.TaxonomyDelete)
 	}
 	return nil
+}
+
+// updateTaxonomyInput edits the name being entered, or the search text when that has focus.
+func (model *Model) updateTaxonomyInput(message tea.Msg, category bool) tea.Cmd {
+	manager := model.taxonomyManager(category)
+	searching := manager.phase == taxonomyPhaseBrowse && manager.searchFocused
+	if !searching && manager.phase != taxonomyPhaseLabel {
+		return nil
+	}
+	updated, command := manager.input.Update(message)
+	changed := updated.Value() != manager.input.Value()
+	manager.input = updated
+	if searching && changed {
+		manager.filtered = filterEditorChoices(manager.choices, updated.Value())
+		manager.selected = 0
+		manager.err = ""
+	}
+	return command
 }
 
 func (model *Model) taxonomyManager(category bool) *taxonomyManagerState {
@@ -196,9 +206,7 @@ func (model *Model) routeTaxonomyDialog(message tea.KeyPressMsg, category bool) 
 			model.submitTaxonomyLabel(category)
 			return nil
 		}
-		updated, command := manager.input.Update(message)
-		manager.input = updated
-		return command
+		return model.updateTaxonomyInput(message, category)
 	}
 	if manager.phase == taxonomyPhaseDestination {
 		switch key {

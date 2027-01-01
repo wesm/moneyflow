@@ -10,11 +10,16 @@ import (
 	"github.com/wesm/moneyflow/internal/onboarding"
 )
 
+// setupHidden reports whether a window too small for the setup screens hides them.
+func (shell Shell) setupHidden() bool {
+	return shell.screen != shellFinance && (shell.width < minimumWidth || shell.height < minimumHeight)
+}
+
 // renderSelectorPlaceholder provides the stable shell frame before selector rows are added.
 func (shell Shell) renderSelectorPlaceholder() RenderedScreen {
 	frame := NewFrame(shell.width, shell.height, cellFromStyle(" ", shell.palette.Background))
 	if shell.width < minimumWidth || shell.height < minimumHeight {
-		frame.PutText(1, 1, "Moneyflow needs a terminal of at least 80x24.", shell.palette.Warning)
+		frame.PutText(1, 1, "Moneyflow needs a terminal of at least 80x24. Ctrl+C quits.", shell.palette.Warning)
 		return RenderedScreen{Frame: frame}
 	}
 	if shell.screen == shellSelector {

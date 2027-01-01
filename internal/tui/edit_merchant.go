@@ -47,6 +47,7 @@ func (model *Model) openMerchantEditor() tea.Cmd {
 	model.merchant = merchantEditorState{
 		input: input, choices: catalog.Merchants,
 		filtered: append([]app.EditorChoice(nil), catalog.Merchants...),
+		selected: noEditorChoice,
 		scope:    app.EditScopeTransactions, entityScope: entityScope, original: model.editorSnapshot(),
 	}
 	model.overlay = overlayMerchantEditor
@@ -123,6 +124,10 @@ func (model *Model) routeMerchantEditor(message tea.KeyPressMsg) tea.Cmd {
 		model.submitMerchantEditor()
 		return nil
 	}
+	return model.updateMerchantInput(message)
+}
+
+func (model *Model) updateMerchantInput(message tea.Msg) tea.Cmd {
 	updated, command := model.merchant.input.Update(message)
 	changed := updated.Value() != model.merchant.input.Value()
 	model.merchant.input = updated
@@ -134,6 +139,9 @@ func (model *Model) routeMerchantEditor(message tea.KeyPressMsg) tea.Cmd {
 			model.merchant.filtered = append(model.merchant.filtered, app.EditorChoice{Label: fmt.Sprintf("Create %q", label)})
 		}
 		model.merchant.selected = 0
+		if label == "" {
+			model.merchant.selected = noEditorChoice
+		}
 		for index, choice := range model.merchant.filtered {
 			if strings.EqualFold(choice.Label, label) {
 				model.merchant.selected = index
@@ -160,7 +168,7 @@ func (model *Model) submitMerchantEditor() {
 	label := strings.TrimSpace(model.merchant.input.Value())
 	var destination app.EditorChoice
 	existing := false
-	if len(model.merchant.filtered) > 0 {
+	if model.merchant.selected >= 0 && len(model.merchant.filtered) > 0 {
 		destination = model.merchant.filtered[model.merchant.selected]
 		existing = destination.ID != ""
 		if existing {

@@ -78,19 +78,24 @@ func (model *Model) routeTimeChooser(message tea.KeyPressMsg) tea.Cmd {
 		}
 		chooser.input.SetValue("")
 	default:
-		var command tea.Cmd
-		*chooser.input, command = chooser.input.Update(message)
-		chooser.err = ""
-		if chooser.input.Value() != "" {
-			// Preview complete input immediately. Incomplete input stays editable.
-			if anchor, resolution, ok := parseCalendarPeriod(chooser.input.Value()); ok {
-				chooser.anchor, chooser.resolution = anchor, resolution
-				chooser.selected = 0
-			}
-		}
-		return command
+		return model.updateTimeInput(message)
 	}
 	return nil
+}
+
+func (model *Model) updateTimeInput(message tea.Msg) tea.Cmd {
+	chooser := &model.timeChooser
+	var command tea.Cmd
+	*chooser.input, command = chooser.input.Update(message)
+	chooser.err = ""
+	if chooser.input.Value() != "" {
+		// Preview complete input immediately. Incomplete input stays editable.
+		if anchor, resolution, ok := parseCalendarPeriod(chooser.input.Value()); ok {
+			chooser.anchor, chooser.resolution = anchor, resolution
+			chooser.selected = 0
+		}
+	}
+	return command
 }
 
 func (chooser *timeChooserState) readInput() bool {

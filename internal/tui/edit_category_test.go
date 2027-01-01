@@ -15,9 +15,8 @@ import (
 func TestCategoryEditorOwnsInputAndCancelRestoresPresentation(t *testing.T) {
 	t.Parallel()
 	fixture := newPersistentModel(t, app.NewSession())
-	model := fixture.model
-	model.height = 23
-	model.cursor, model.scroll = 1, 1
+	model := press(t, fixture.model, keyRune('d'))
+	model.cursor, model.scroll = 20, 5
 	originalState := model.session.ViewState()
 	originalIdentity := model.rowIdentity(model.cursor)
 
@@ -35,7 +34,7 @@ func TestCategoryEditorOwnsInputAndCancelRestoresPresentation(t *testing.T) {
 	assert.Equal(t, overlayNone, model.overlay)
 	assert.Equal(t, originalState, model.session.ViewState())
 	assert.Equal(t, originalIdentity, model.rowIdentity(model.cursor))
-	assert.Equal(t, 1, model.scroll)
+	assert.Equal(t, 5, model.scroll)
 }
 
 func TestCategoryEditorRequiresCapabilityAndTarget(t *testing.T) {
