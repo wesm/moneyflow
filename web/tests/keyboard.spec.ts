@@ -600,6 +600,23 @@ test('the Filters chip shows and hides hidden transactions and keeps the period'
   await expect(trigger).toHaveText('Filters 1')
 })
 
+test('a merchant list leaves hidden transactions out with the filter off', async ({
+  page,
+  server,
+}) => {
+  await openMoneyflow(page, server)
+  await page.keyboard.press('f')
+  await page.getByRole('button', { name: 'Show hidden transactions' }).click()
+  await expect(page).toHaveURL(/[?&]hidden=0/)
+  await page.keyboard.press('Escape')
+  await page.getByRole('gridcell', { name: 'Noodle House', exact: true }).click()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/[?&]drill=/)
+  const grid = page.getByRole('grid', { name: 'Financial results' })
+  // 138 visible transactions and the header row. Six more are hidden.
+  await expect(grid).toHaveAttribute('aria-rowcount', '139')
+})
+
 test('keys pressed in an open Filters menu or Currency list stay in it', async ({
   page,
   server,

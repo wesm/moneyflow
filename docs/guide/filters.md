@@ -12,7 +12,11 @@ transfers.
 1. Press `f` or click **Filters** in the command bar.
 2. Toggle **Show hidden transactions** or **Show transfers**.
 
-Each toggle applies immediately.
+Each toggle applies immediately. With **Show hidden transactions** off, hidden transactions are
+also left out of transaction lists, select-all, edits to selected transactions, and filtered
+exports. Renaming or merging a whole merchant still changes its hidden transactions, and the
+editor says how many are outside your view. A transaction you hide stays in the list until you
+commit.
 
 ## Filter by date
 

@@ -273,7 +273,7 @@ from effective transaction reads until you commit.
 | `group_by` | `merchant`, `category`, `group`, `account`, or `time`. Omit for a transaction view. |
 | `merchant_id`, `category_id`, `group_id`, `account_id` | Filter to one entity each (equivalent to drilling in). |
 | `search` | Case-insensitive regular expression over merchant, category, and (for Amazon profiles) product names. |
-| `include_hidden` | With `group_by`, `false` excludes hidden rows from grouped counts (default `true`). Transaction views always include hidden rows, and hidden rows never contribute money. |
+| `include_hidden` | `false` leaves hidden rows out of the counts (default `true`). Hidden rows never contribute money. |
 | `include_transfers` | Include the Transfers category group (default `false`). |
 | `keys` | Up to 200 row IDs of the `group_by` dimension (counting repeats) to return trend series for. Invalid for `time` or transaction views. |
 | `summary` | Include view-wide charts (default `true`). |

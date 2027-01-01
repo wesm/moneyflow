@@ -137,6 +137,37 @@ func TestCaptureExportFiltersCommittedStateAndRejectsEmptyScope(t *testing.T) {
 	assertAppCode(t, err, app.AppExportEmpty)
 }
 
+func TestFilteredExportFollowsTheHiddenFilter(t *testing.T) {
+	t.Parallel()
+
+	profile := newMemoryProfile(t, 5)
+	service, err := app.NewProfileService(t.Context(), profile)
+	require.NoError(t, err)
+	for _, test := range []struct {
+		name       string
+		showHidden bool
+		want       []string
+	}{
+		{"off", false, []string{"transaction_a"}},
+		{"on", true, []string{"transaction_a", "transaction_b"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			state := detailViewState()
+			state.Current.ShowHidden = test.showHidden
+			document, err := service.CaptureExport(t.Context(), app.ExportRequest{
+				Scope: app.ExportScopeFiltered, State: state, CanonicalQuery: "v=1",
+				ExportedAt: time.Date(2026, time.August, 19, 17, 4, 5, 0, time.UTC), AppVersion: "v2-test",
+			})
+			require.NoError(t, err)
+			ids := make([]string, 0, len(document.Rows))
+			for _, row := range document.Rows {
+				ids = append(ids, row.TransactionID)
+			}
+			assert.ElementsMatch(t, test.want, ids)
+		})
+	}
+}
+
 func TestCaptureExportValidatesRequest(t *testing.T) {
 	t.Parallel()
 

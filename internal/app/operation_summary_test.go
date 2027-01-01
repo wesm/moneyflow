@@ -93,6 +93,45 @@ func TestMutateHideOnMixedSelectionHidesOnlyVisibleRows(t *testing.T) {
 	assert.Equal(t, 1, result.Affected)
 }
 
+func TestBulkEditFollowsTheHiddenFilter(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name       string
+		showHidden bool
+		want       []domain.EntityID
+	}{
+		{"off", false, []domain.EntityID{"transaction_a"}},
+		{"on", true, []domain.EntityID{"transaction_a", "transaction_b"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			profile := newMemoryProfile(t, 5)
+			service, err := app.NewProfileService(t.Context(), profile)
+			require.NoError(t, err)
+			state := detailViewState()
+			state.Current.ShowHidden = test.showHidden
+			selection, err := service.ToggleAllSelection(state.Current, app.EmptySelection())
+			require.NoError(t, err)
+			selection, err = app.BindSelectionRevision(selection, service.Revision())
+			require.NoError(t, err)
+
+			result, err := service.Mutate(t.Context(), app.MutationRequest{
+				Action: app.ActionEditCategory, ExpectedRevision: service.Revision(),
+				State: state, Selection: selection,
+				Input: app.EditInput{
+					Scope: app.EditScopeTransactions, DestinationID: domain.UncategorizedCategoryID,
+				},
+			})
+			require.NoError(t, err)
+			assert.Equal(t, len(test.want), result.Affected)
+			require.Len(t, profile.snapshot.Journal, 1)
+			assert.ElementsMatch(t, test.want, profile.snapshot.Journal[0].Targets)
+		})
+	}
+}
+
 func TestMutateShowAfterEvenPendingTogglesReportsTheShow(t *testing.T) {
 	service := summaryService(t)
 	toggle := func(selection app.SelectionValue, target *app.RowTarget) app.MutationResult {

@@ -235,8 +235,9 @@ func TestMerchantPreviewCountsHiddenTransactionsInDetailMode(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, 2, preview.AffectedTransactions)
-	assert.Zero(t, preview.OutsideView, "the detail table still shows hidden rows")
-	assert.Empty(t, preview.OutsideCurrencies)
+	assert.Equal(t, 1, preview.OutsideView)
+	assert.Equal(t, []domain.CurrencyScope{{Currency: "USD", Scale: 2}},
+		preview.OutsideCurrencies)
 }
 
 func TestMerchantPreviewErrorReportsThePreviewedRevision(t *testing.T) {
