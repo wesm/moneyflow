@@ -31,7 +31,7 @@ func TestFilterCurrentSemantics(t *testing.T) {
 		want []string
 	}{
 		"inclusive dates": {
-			spec: domain.QuerySpec{DateRange: &domain.DateRange{Start: start, End: end}, Mode: domain.ResultModeDetail},
+			spec: domain.QuerySpec{DateRange: &domain.DateRange{Start: start, End: end}, ShowHidden: true, Mode: domain.ResultModeDetail},
 			want: []string{"txn-1", "txn-2"},
 		},
 		"case insensitive regex over merchant": {
@@ -39,7 +39,7 @@ func TestFilterCurrentSemantics(t *testing.T) {
 			want: []string{"txn-1"},
 		},
 		"regex over category": {
-			spec: domain.QuerySpec{Search: `dining|utilit`, Mode: domain.ResultModeDetail},
+			spec: domain.QuerySpec{Search: `dining|utilit`, ShowHidden: true, Mode: domain.ResultModeDetail},
 			want: []string{"txn-2", "txn-4"},
 		},
 		"search excludes account and metadata": {
@@ -47,20 +47,20 @@ func TestFilterCurrentSemantics(t *testing.T) {
 			want: []string{},
 		},
 		"transfers off": {
-			spec: domain.QuerySpec{ShowTransfers: false, Mode: domain.ResultModeDetail},
+			spec: domain.QuerySpec{ShowTransfers: false, ShowHidden: true, Mode: domain.ResultModeDetail},
 			want: []string{"txn-1", "txn-2", "txn-4"},
 		},
 		"transfers on": {
-			spec: domain.QuerySpec{ShowTransfers: true, Mode: domain.ResultModeDetail},
+			spec: domain.QuerySpec{ShowTransfers: true, ShowHidden: true, Mode: domain.ResultModeDetail},
 			want: []string{"txn-1", "txn-2", "txn-3", "txn-4"},
 		},
 		"hidden off aggregate": {
 			spec: domain.QuerySpec{ShowTransfers: true, ShowHidden: false, Mode: domain.ResultModeAggregate},
 			want: []string{"txn-1", "txn-3", "txn-4"},
 		},
-		"hidden retained detail": {
+		"hidden off detail": {
 			spec: domain.QuerySpec{ShowTransfers: true, ShowHidden: false, Mode: domain.ResultModeDetail},
-			want: []string{"txn-1", "txn-2", "txn-3", "txn-4"},
+			want: []string{"txn-1", "txn-3", "txn-4"},
 		},
 		"intersecting drilldowns": {
 			spec: domain.QuerySpec{

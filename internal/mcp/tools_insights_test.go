@@ -256,6 +256,12 @@ func TestGetInsightsHonorsHiddenAndTransferFlags(t *testing.T) {
 	assert.Equal(t, float64(3), visible["count"])
 	assert.Equal(t, usd("-148.45", "-14845"), defaults["out"])
 	assert.Equal(t, usd("-178.45", "-17845"), transfers["out"])
+
+	// An empty group_by reads the transaction view.
+	assert.Equal(t, float64(1), call(map[string]any{"group_by": ""})["hidden_count"])
+	list := call(map[string]any{"group_by": "", "include_hidden": false})
+	assert.Equal(t, float64(0), list["hidden_count"])
+	assert.Equal(t, float64(3), list["count"])
 }
 
 func TestGetInsightsGroupsByTime(t *testing.T) {

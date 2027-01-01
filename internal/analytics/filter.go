@@ -54,7 +54,7 @@ func matches(transaction domain.Transaction, spec domain.QuerySpec, search *rege
 	if !spec.ShowTransfers && transaction.Category.Group == "Transfers" {
 		return false
 	}
-	if !spec.ShowHidden && spec.Mode == domain.ResultModeAggregate && transaction.Hidden {
+	if !spec.ShowHidden && transaction.Hidden {
 		return false
 	}
 	for _, drilldown := range spec.Drilldowns {

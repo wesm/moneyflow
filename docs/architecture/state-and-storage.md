@@ -24,8 +24,9 @@ nothing about SQLite, journal storage, credentials, or HTTP.
   category names.
 - Date ranges and drill-downs ("drills", narrowing a view to one merchant, category, group, or
   account) apply to the requested analytical state and identify targets by stable entity ID.
-- Hidden-row handling differs between grouped (aggregate) and transaction (detail) views. Do
-  not collapse them into one unconditional filter.
+- The hidden filter applies to grouped and transaction views alike, so lists, bulk edits, and
+  filtered exports cover the rows on screen. A row with a staged hide keeps its place until the
+  commit, and editing a whole merchant still changes its hidden transactions.
 - The transfer filter has its own predicate; provider-derived hidden state is not a substitute.
 - MCP literal search and Amazon product search are explicit application request variants, not
   changes to ordinary regular-expression search.
