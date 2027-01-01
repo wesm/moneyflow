@@ -180,7 +180,7 @@ func validateAmazonImportPlan(state store.AmazonImportState, plan store.AmazonIm
 			return errors.New("amazon import plan does not install canonical settings")
 		}
 	}
-	if err := validateAmazonLedger(plan.Committed, plan.Settings, plan.Items, deletedAmazonItems(state)); err != nil {
+	if err := validateAmazonLedger(plan.Committed, plan.Settings, plan.Items, state.DeletedItems()); err != nil {
 		return fmt.Errorf("amazon import plan ledger: %w", err)
 	}
 	changedParts := make([]string, 0, 7)
@@ -207,21 +207,6 @@ func validateAmazonImportPlan(state store.AmazonImportState, plan store.AmazonIm
 		return fmt.Errorf("amazon import semantic-change flag disagrees with the plan: %v", changedParts)
 	}
 	return nil
-}
-
-// deletedAmazonItems finds the purchases the user had deleted before an import.
-func deletedAmazonItems(state store.AmazonImportState) map[domain.EntityID]struct{} {
-	held := make(map[domain.EntityID]struct{}, len(state.Snapshot.Committed.Transactions))
-	for _, transaction := range state.Snapshot.Committed.Transactions {
-		held[transaction.ID] = struct{}{}
-	}
-	deleted := make(map[domain.EntityID]struct{})
-	for _, item := range state.Items {
-		if _, exists := held[item.LocalTransactionID]; !exists && !item.Retired {
-			deleted[item.LocalTransactionID] = struct{}{}
-		}
-	}
-	return deleted
 }
 
 // validateAmazonLedger checks that purchases and transactions describe each other. Only a purchase

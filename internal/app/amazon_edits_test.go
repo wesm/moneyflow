@@ -162,3 +162,45 @@ func TestAmazonImportWithNothingNewKeepsUndoneEdits(t *testing.T) {
 	_, err = edits.service.Redo(t.Context(), edits.service.Revision())
 	assert.NoError(t, err)
 }
+
+// Amazon can stop reporting a purchase and report it again later. That must not undo the user's
+// deletion, but a purchase only Amazon dropped comes back.
+func TestAmazonImportKeepsADeletionThroughAPurchaseAmazonDrops(t *testing.T) {
+	t.Parallel()
+	for name, dropped := range map[string]func(*testing.T) AmazonImportRequest{
+		"missing from its order": func(t *testing.T) AmazonImportRequest {
+			return amazonOrders(t, amazonPurchase{"order-set", "ASIN-PEN", "Example Pen"})
+		},
+		"order cancelled": func(t *testing.T) AmazonImportRequest {
+			request := amazonOrders(t, amazonPurchase{"order-other", "ASIN-GAME", "Example Game"})
+			request.Candidate.ObservedOrderIDs = append(request.Candidate.ObservedOrderIDs, "order-set")
+			return request
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			edits := newAmazonEdits(t)
+			set := amazonOrders(
+				t, amazonPurchase{"order-set", "ASIN-PEN", "Example Pen"}, amazonPurchase{"order-set", "ASIN-INK", "Example Ink"},
+			)
+			set.Candidate.ObservedOrderIDs = []string{"order-set"}
+			_, err := edits.service.ImportAmazon(t.Context(), set)
+			require.NoError(t, err)
+			edits.stage("Example Ink", ActionDeleteTransaction, EditInput{})
+			edits.commit()
+
+			_, err = edits.service.ImportAmazon(t.Context(), dropped(t))
+			require.NoError(t, err)
+			_, err = edits.service.ImportAmazon(t.Context(), set)
+			require.NoError(t, err)
+
+			assert.Contains(t, edits.products(), "Example Pen")
+			assert.NotContains(t, edits.products(), "Example Ink")
+			source, err := edits.profile.LoadAmazonMatchSource(t.Context())
+			require.NoError(t, err)
+			for _, item := range source.Items {
+				assert.NotEqual(t, "Example Ink", item.ProductName)
+			}
+		})
+	}
+}

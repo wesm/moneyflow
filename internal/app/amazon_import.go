@@ -147,7 +147,10 @@ func BuildAmazonImportPlan(
 	if err := validateAmazonSettings(state.Settings, request); err != nil {
 		return store.AmazonImportPlan{}, err
 	}
-	reconciled, err := reconcileAmazonRows(state.Items, request.Candidate.Rows, request.Candidate.ObservedOrderIDs, proposed)
+	deleted := state.DeletedItems()
+	reconciled, err := reconcileAmazonRows(
+		state.Items, request.Candidate.Rows, request.Candidate.ObservedOrderIDs, proposed, deleted,
+	)
 	if err != nil {
 		return store.AmazonImportPlan{}, err
 	}
@@ -159,7 +162,9 @@ func BuildAmazonImportPlan(
 		}
 	}
 	allocations := append([]store.LabelAllocation(nil), state.Allocations...)
-	committed, allocations, err = materializeAmazonCommitted(committed, state.Items, reconciled.Items, allocations, proposed)
+	committed, allocations, err = materializeAmazonCommitted(
+		committed, state.Items, reconciled.Items, allocations, proposed, deleted,
+	)
 	if err != nil {
 		return store.AmazonImportPlan{}, err
 	}
@@ -286,6 +291,7 @@ func materializeAmazonCommitted(
 	beforeItems, items []store.AmazonOrderItem,
 	allocations []store.LabelAllocation,
 	proposed store.ProposedAmazonIDs,
+	deleted map[domain.EntityID]struct{},
 ) (domain.CommittedProfile, []store.LabelAllocation, error) {
 	identities := make(map[string]domain.ExternalIdentity)
 	for _, identity := range committed.ExternalIdentities {
@@ -376,15 +382,9 @@ func materializeAmazonCommitted(
 		merchantForProduct[productKey] = mergedAmazonMerchant(merchants, merchantID)
 	}
 	previousActive := make(map[domain.EntityID]struct{})
-	deleted := make(map[domain.EntityID]struct{})
 	for _, item := range beforeItems {
-		if item.Retired {
-			continue
-		}
-		previousActive[item.LocalTransactionID] = struct{}{}
-		// Every purchase Amazon still reports has a transaction until the user deletes it.
-		if _, exists := transactions[item.LocalTransactionID]; !exists {
-			deleted[item.LocalTransactionID] = struct{}{}
+		if !item.Retired {
+			previousActive[item.LocalTransactionID] = struct{}{}
 		}
 	}
 	activeNow := make(map[domain.EntityID]struct{})

@@ -118,6 +118,22 @@ type AmazonImportState struct {
 	Allocations []LabelAllocation
 }
 
+// DeletedItems finds the purchases the user deleted. Every purchase Amazon reports has a
+// transaction until then, and an import never retires a deleted one, so the mark lasts.
+func (state AmazonImportState) DeletedItems() map[domain.EntityID]struct{} {
+	held := make(map[domain.EntityID]struct{}, len(state.Snapshot.Committed.Transactions))
+	for _, transaction := range state.Snapshot.Committed.Transactions {
+		held[transaction.ID] = struct{}{}
+	}
+	deleted := make(map[domain.EntityID]struct{})
+	for _, item := range state.Items {
+		if _, exists := held[item.LocalTransactionID]; !exists && !item.Retired {
+			deleted[item.LocalTransactionID] = struct{}{}
+		}
+	}
+	return deleted
+}
+
 // AmazonMatchSourceState is the narrow committed-only source used by cross-profile matching.
 type AmazonMatchSourceState struct {
 	Revision uint64

@@ -29,7 +29,7 @@ func TestAmazonReconcilePropertyUnchangedReordersAreUniversalNoOps(t *testing.T)
 			rows[index].FullFingerprint = existing[index].FullFingerprint
 		}
 		random.Shuffle(len(rows), func(left, right int) { rows[left], rows[right] = rows[right], rows[left] })
-		result, err := reconcileAmazonRows(existing, rows, []string{"order-a"}, store.ProposedAmazonIDs{})
+		result, err := reconcileAmazonRows(existing, rows, []string{"order-a"}, store.ProposedAmazonIDs{}, nil)
 		require.NoError(t, err, seed)
 		assert.Equal(t, 8, result.Unchanged, seed)
 		assert.Zero(t, result.Inserted, seed)
@@ -52,7 +52,7 @@ func TestAmazonReconcilePropertyAmbiguousUnequalRowsNeverMoveStableIDs(t *testin
 	result, err := reconcileAmazonRows(existing, rows, []string{"order-a"}, store.ProposedAmazonIDs{
 		TransactionIDs:   []domain.EntityID{"transaction-new-a", "transaction-new-b"},
 		SourceIdentities: []string{"source-new-a", "source-new-b"},
-	})
+	}, nil)
 	require.NoError(t, err)
 	assert.Equal(t, 2, result.Retired)
 	assert.Equal(t, 2, result.Inserted)
