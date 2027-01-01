@@ -212,6 +212,10 @@ func providerWriteControlVersion(body ProviderWriteControlBody) (uint64, error) 
 	if err != nil {
 		return 0, invalidMutationRequest(err)
 	}
+	// The service takes zero as "any batch", which only Moneyflow's own worker may ask for.
+	if version == 0 {
+		return 0, invalidMutationRequest(errors.New("expected batch version is missing"))
+	}
 	return version, nil
 }
 

@@ -1522,7 +1522,7 @@ func (service *Service) stopAndReconcileProviderWrite(
 		return ProviderWriteResult{}, err
 	}
 	state, err := service.profile.ProviderWriteState(ctx)
-	if err != nil || state.Batch == nil {
+	if err != nil || state.Batch == nil || state.Batch.Version != request.ExpectedVersion {
 		return ProviderWriteResult{}, providerWriteAppError(
 			provider.NewError(provider.CodeWriteStale), service.Revision(),
 		)

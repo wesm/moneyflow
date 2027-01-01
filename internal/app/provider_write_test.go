@@ -398,6 +398,67 @@ func TestProviderWriteReconcileRejectsStaleRevisionBeforeProviderWork(t *testing
 	assert.Equal(t, store.WritePhaseWriting, after.Write.Phase)
 }
 
+// A control that names an earlier batch must not act on the one that replaced it, even when both
+// went through the same steps.
+func TestProviderWriteControlsRefuseAReplacedBatch(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	service, profileHandle := newProviderRefreshService(t)
+	now := time.Date(2026, time.August, 29, 12, 15, 0, 0, time.UTC)
+	reader := &fakeProviderSource{
+		identity: provider.ProfileIdentity{Kind: "monarch", RemoteID: "subscription-example"},
+		snapshot: providerSnapshot(t, now, 1), fingerprint: "session-a",
+	}
+	writer := &scriptedProviderWriter{identity: reader.identity}
+	configureProviderRefreshService(t, service, &writeProviderSource{
+		fakeProviderSource: reader, writer: writer,
+	}, now, "instance-replaced-batch")
+	pause := func(prepared app.ProviderWriteStatus) app.ProviderWriteStatus {
+		t.Helper()
+		paused, err := service.PauseProviderWrite(ctx, prepared.Version)
+		require.NoError(t, err)
+		return paused
+	}
+	reconcile := func(version uint64) error {
+		_, err := service.StopAndReconcileProviderWrite(ctx, app.ProviderWriteReconcileRequest{
+			ExpectedVersion: version, State: app.DefaultViewState(), Selection: app.EmptySelection(),
+		})
+		return err
+	}
+	replaced := pause(prepareOneHiddenProviderWrite(t, service, profileHandle, now))
+	require.NoError(t, reconcile(replaced.Version))
+
+	loaded, err := profileHandle.Load(ctx)
+	require.NoError(t, err)
+	_, err = service.Mutate(ctx, app.MutationRequest{
+		Action: app.ActionToggleHidden, ExpectedRevision: service.Revision(),
+		State: detailViewState(), Selection: app.EmptySelection(),
+		Target: rowTarget(string(loaded.Committed.Transactions[0].ID)),
+	})
+	require.NoError(t, err)
+	committed, err := service.Commit(ctx, app.CommitRequest{
+		ExpectedRevision: service.Revision(), ReviewedRevision: service.Revision(),
+		State: app.DefaultViewState(), Selection: app.EmptySelection(),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, committed.ProviderWrite)
+	current := pause(*committed.ProviderWrite)
+
+	_, err = service.ResumeProviderWrite(ctx, replaced.Version)
+	assertProviderAppCode(t, err, provider.CodeWriteStale)
+	assertProviderAppCode(t, reconcile(replaced.Version), provider.CodeWriteStale)
+	_, err = service.PauseProviderWrite(ctx, replaced.Version)
+	assertProviderAppCode(t, err, provider.CodeWriteStale)
+
+	assert.Zero(t, writer.callCount())
+	state, err := profileHandle.ProviderState(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, state.Write)
+	assert.Equal(t, current.Version, state.Write.Version)
+	assert.Equal(t, store.WritePhasePaused, state.Write.Phase)
+}
+
 func prepareOneHiddenProviderWrite(
 	t *testing.T,
 	service *app.Service,
