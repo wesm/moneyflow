@@ -163,10 +163,14 @@ func BuildAmazonImportPlan(
 	if err != nil {
 		return store.AmazonImportPlan{}, err
 	}
+	committedChanged := !reflect.DeepEqual(state.Snapshot.Committed, committed)
 	rebased := profilereplay.ProviderRebaseResult{}
 	if state.Settings == nil && len(state.Snapshot.Committed.Transactions) == 0 &&
 		len(state.Snapshot.Journal) == 0 {
 		rebased.Journal = []domain.Operation{}
+	} else if !committedChanged {
+		// Rebasing drops undone edits, so keep the journal when they still fit.
+		rebased.Journal, rebased.Cursor = state.Snapshot.Journal, state.Snapshot.Cursor
 	} else {
 		rebased, err = profilereplay.RebaseProviderJournal(
 			state.Snapshot.Committed, committed, state.Snapshot.Journal, state.Snapshot.Cursor,
@@ -196,7 +200,7 @@ func BuildAmazonImportPlan(
 		RemovedJournalTargets:    rebased.Summary.RemovedTargets,
 		RemovedJournalOperations: rebased.Summary.RemovedOperations,
 	}
-	semantic := !reflect.DeepEqual(state.Snapshot.Committed, committed) ||
+	semantic := committedChanged ||
 		!equivalentAppSlice(state.Snapshot.Journal, rebased.Journal) || state.Snapshot.Cursor != rebased.Cursor ||
 		!reflect.DeepEqual(state.Settings, settings) || !equivalentAppSlice(state.Items, reconciled.Items) ||
 		!equivalentAppSlice(state.Allocations, allocations)
@@ -369,18 +373,27 @@ func materializeAmazonCommitted(
 			allocationMap[allocation.Namespace+"\x00"+allocation.ExternalID] = allocation
 			identities["amazon/product\x00"+productKey] = domain.ExternalIdentity{EntityType: domain.EntityKindMerchant, EntityID: merchantID, Namespace: "amazon/product", ExternalID: productKey}
 		}
-		merchantForProduct[productKey] = merchantID
+		merchantForProduct[productKey] = mergedAmazonMerchant(merchants, merchantID)
 	}
 	previousActive := make(map[domain.EntityID]struct{})
+	deleted := make(map[domain.EntityID]struct{})
 	for _, item := range beforeItems {
-		if !item.Retired {
-			previousActive[item.LocalTransactionID] = struct{}{}
+		if item.Retired {
+			continue
+		}
+		previousActive[item.LocalTransactionID] = struct{}{}
+		// Every purchase Amazon still reports has a transaction until the user deletes it.
+		if _, exists := transactions[item.LocalTransactionID]; !exists {
+			deleted[item.LocalTransactionID] = struct{}{}
 		}
 	}
 	activeNow := make(map[domain.EntityID]struct{})
 	for index := range items {
 		item := items[index]
 		if item.Retired {
+			continue
+		}
+		if _, gone := deleted[item.LocalTransactionID]; gone {
 			continue
 		}
 		activeNow[item.LocalTransactionID] = struct{}{}
@@ -435,6 +448,20 @@ func materializeAmazonCommitted(
 	committed.ExternalIdentities = amazonIdentityValues(identities)
 	allocations = amazonAllocationValues(allocationMap)
 	return committed, allocations, committed.Validate()
+}
+
+// mergedAmazonMerchant returns the merchant that now stands for id: the end of its chain of
+// merges, or id itself. The bound keeps a damaged chain from looping.
+func mergedAmazonMerchant(merchants map[domain.EntityID]domain.Merchant, id domain.EntityID) domain.EntityID {
+	current := id
+	for range len(merchants) {
+		merchant, exists := merchants[current]
+		if !exists || !merchant.Retired || merchant.MergeDestination == nil {
+			return current
+		}
+		current = *merchant.MergeDestination
+	}
+	return current
 }
 
 func activeAmazonAccount(profile domain.CommittedProfile, requested, fallback domain.EntityID) domain.EntityID {

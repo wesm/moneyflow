@@ -72,6 +72,7 @@ sidebar. You can also repeat the import command with the same profile.
 
 - Reimporting the same purchases does not duplicate them.
 - Existing identities keep their local edits through status updates and unambiguous corrections.
+- Purchases you deleted stay deleted, and bank charges do not match them.
 - Orders in the new export are reconciled from that export.
 - Orders absent from the export are kept, so importing a shorter period does not erase history.
 - Cancelled rows can retire items from the same order. So can an item with quantity 0 and no

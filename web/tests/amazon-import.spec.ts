@@ -168,7 +168,10 @@ ASIN-FOREIGN,EUR,2026-08-20T14:15:16Z,order-foreign,Closed,1,Example Foreign Pro
       buffer: Buffer.from('ASIN\nASIN-DIGITAL\n'),
     })
     await expect(page.getByRole('alert')).toHaveText('No order history in that selection.')
+    await page.getByLabel('Amazon CSV files').setInputFiles(join(orders, 'Order History.csv'))
+    await expect(page.getByText('1 file selected.')).toBeVisible()
     await page.getByRole('button', { name: 'Directory' }).click()
+    await expect(page.getByText('0 files selected.')).toBeVisible()
     await page.getByLabel('Amazon export directory').setInputFiles(root)
     await expect(page.getByText('1 file selected.')).toBeVisible()
     await page.getByRole('button', { name: 'Import' }).click()
@@ -185,6 +188,31 @@ ASIN-FOREIGN,EUR,2026-08-20T14:15:16Z,order-foreign,Closed,1,Example Foreign Pro
     await expect(grid).toContainText('-12.34')
   } finally {
     await rm(root, { recursive: true, force: true })
+    await server.stop()
+  }
+})
+
+test('an import refused as a whole can be closed', async ({ page }) => {
+  const server = await startOnboardingE2EServer()
+  try {
+    await page.goto(server.url)
+    await page.keyboard.press('a')
+    await page.keyboard.press('a')
+    await page.getByLabel('Profile name').fill('Amazon Orders')
+    await page.getByLabel('Profile name').press('Enter')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await importOrders(page, amazonCSV)
+    await page.getByRole('link', { name: 'Import Amazon orders' }).click()
+    await page.getByLabel('Amazon CSV files').setInputFiles({
+      name: 'Order History.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('ASIN\nASIN-EXAMPLE\n'),
+    })
+    await page.getByRole('button', { name: 'Import' }).click()
+    await expect(page.getByRole('heading', { name: 'Amazon import needs attention' })).toBeVisible()
+    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('grid', { name: 'Financial results' })).toBeVisible()
+  } finally {
     await server.stop()
   }
 })

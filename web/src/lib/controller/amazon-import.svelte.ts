@@ -125,6 +125,11 @@ export function createAmazonImportController(options: {
       install(await options.transport.execute(snapshot.attempt_id, snapshot.state_version))
       return state.phase === 'complete'
     } catch (error) {
+      // The attempt moved on when it ended, and closing it needs to know that.
+      await options.transport
+        .status(snapshot.attempt_id)
+        .then(install)
+        .catch(() => undefined)
       fail(error, 'Amazon order history could not be imported.')
       return false
     } finally {
