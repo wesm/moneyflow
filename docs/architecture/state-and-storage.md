@@ -127,6 +127,10 @@ Provider refresh generation, write-batch version, and lease expiry are separate 
 separate jobs. Operational polling and lease maintenance never increment the semantic profile
 revision, so they do not invalidate analytical caches.
 
+A pause, resume, or reconcile request names its batch by version alone. Each batch therefore
+starts in its own version range, taken from the revision it was prepared at, so a request kept
+from an earlier batch is refused instead of acting on a later one.
+
 ## Profiles, files, and recovery
 
 [Profile catalog][source-6] discovers per-profile manifests under the catalog root.

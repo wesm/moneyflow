@@ -158,20 +158,7 @@ func TestAnAPIReconcileDropsAParkedReconcileThatAnotherProcessMovedPast(t *testi
 			// No write batch is left to reconcile.
 			status: http.StatusConflict, code: "provider_write_stale",
 		},
-		"another process finished the batch and committed one at the parked version": {
-			moveOn: func(t *testing.T, scene reconcileInTwoProcesses) string {
-				scene.finishElsewhere(t)
-				// The provider rejects one of four updates, so the batch stops at version 5.
-				version := scene.commitElsewhere(t,
-					func(ctx context.Context, run *uitestruntime.Runtime) error {
-						return commitRejectedEdit(ctx, run, augustAndSeptember(t), "category")
-					})
-				require.Equal(t, scene.parkedVersion, version)
-				return version
-			},
-			status: http.StatusOK,
-		},
-		"another process finished the batch and committed one at another version": {
+		"another process finished the batch and committed a later one": {
 			moveOn: func(t *testing.T, scene reconcileInTwoProcesses) string {
 				scene.finishElsewhere(t)
 				return scene.commitElsewhere(t, commitRejected)

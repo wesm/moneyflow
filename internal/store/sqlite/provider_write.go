@@ -151,7 +151,7 @@ func (profile *profile) PrepareProviderWrite(
 	}
 	batch := store.WriteBatch{
 		ID: request.ProposedBatchID, Phase: store.WritePhaseWriting,
-		ResumeTarget: store.WriteResumeWriting, Version: 1,
+		ResumeTarget: store.WriteResumeWriting, Version: firstBatchVersion(nextRevision),
 		ReviewedRevision: request.ReviewedRevision, PreparedRevision: nextRevision,
 		RefreshGeneration: refresh.Generation, FrozenCursor: snapshot.Cursor,
 		FrozenPrefixDigest:   plan.FrozenPrefixDigest,
@@ -181,6 +181,13 @@ func (profile *profile) PrepareProviderWrite(
 		return store.PrepareProviderWriteCommit{}, err
 	}
 	return store.PrepareProviderWriteCommit{Revision: nextRevision, Batch: batch}, nil
+}
+
+// firstBatchVersion starts each batch in a range of its own, because a control names its batch by
+// version alone. Each batch is prepared at a later revision, and its version rises by one per step.
+func firstBatchVersion(preparedRevision uint64) uint64 {
+	const stepsPerRevision = 1 << 20
+	return preparedRevision*stepsPerRevision + 1
 }
 
 // ClaimProviderWriteItems increments attempts and returns the next deterministic eligible items.

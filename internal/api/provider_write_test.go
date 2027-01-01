@@ -56,6 +56,22 @@ func TestProviderWriteProblemsNeverEchoControlInput(t *testing.T) {
 	assert.NotContains(t, response.Body.String(), "subscription-example")
 }
 
+func TestProviderWriteControlsRequireABatchVersion(t *testing.T) {
+	t.Parallel()
+
+	fixture := newProviderAPIFixture(t, "/", 3)
+	control := ProviderWriteControlBody{Version: ProviderWriteSchemaVersion, ExpectedBatchVersion: "0"}
+	for endpoint, body := range map[string]any{
+		"pause": control, "resume": control,
+		"reconcile": ProviderWriteReconcileBody{
+			ProviderWriteControlBody: control, Window: Window{Limit: 20},
+		},
+	} {
+		response := requestProtectedJSON(t, fixture.server, "/api/v1/provider/write/"+endpoint, body)
+		assert.Equal(t, http.StatusUnprocessableEntity, response.Code, "%s: %s", endpoint, response.Body.String())
+	}
+}
+
 func TestProviderCommitReturnsPreparedBatchAndStartsWebWorker(t *testing.T) {
 	t.Parallel()
 
