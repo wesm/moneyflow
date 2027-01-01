@@ -1,37 +1,42 @@
 # Common questions
 
-Short answers, each with a link to the page that has the details.
+Quick answers to common questions, with links to full guides.
 
 ## Do I need Python?
 
-No. Moneyflow is one binary and needs no Python, Go, or Bun runtime. Maintainers use Python and
-uv only to build this website.
+No. Moneyflow is a single native binary and needs no Python, Go, or Bun runtime. Maintainers
+use Python and `uv` only to build this documentation site.
 
-## Does Moneyflow change my bank data?
+## Does Moneyflow change my bank or budget data?
 
-Only Monarch and YNAB, and only after you review and commit the edits. Amazon, bank CSV, and
-SimpleFIN edits stay in Moneyflow. See [editing](../guide/editing.md).
+Only for Monarch Money and YNAB, and only after you review and commit your staged edits.
+Amazon, bank CSV, and SimpleFIN edits stay in your local profile. See
+[Edit transactions](../guide/editing.md).
 
-## I use Python Moneyflow. What happens to my data?
+## I used Python Moneyflow. What happens to my data?
 
-Read [Moving to Go](../getting-started/transition.md).
+Your Python data stays untouched. Read
+[Moving from Python to Go](../getting-started/transition.md) for what carries over and how to
+move `~/.moneyflow` aside before setting up Go profiles.
 
 ## Does Amazon import need my Amazon password?
 
-No. It reads the order-history CSV files you download from Amazon. See
+No. Moneyflow imports the order-history CSV files you request and download from Amazon. See
 [Amazon purchases](../guide/amazon-mode.md).
 
-## Can I use the same profile in the terminal and the browser?
+## Can I use the same profile in the browser and MCP at the same time?
 
-Yes, at the same time. Both read and write the same profile, with the same keys. If one changes
-the profile while the other shows a review, the commit is refused; review again.
+Yes. Both open the same SQLite profile and share pending edits. Revision checks prevent stale
+writes: if one interface changes the profile while the other has a review open, commit is
+refused until you review the updated state.
 
-## Is SimpleFIN ready?
+## Is SimpleFIN ready for everyday use?
 
-SimpleFIN is experimental. Automated tests pass, but it has not been tested against live banks.
-See [SimpleFIN validation](../guide/simplefin.md#help-validate-an-institution).
+SimpleFIN is experimental. Automated tests pass against synthetic servers, but live-bank
+testing is still pending. See
+[Help validate an institution](../guide/simplefin.md#help-validate-an-institution).
 
-## Why does the website differ from my build?
+## Why does the website differ from my local build?
 
-The website documents the latest release. A build from source can include newer changes. Run
-`moneyflow version` and check the [release notes](changelog.md).
+The public website publishes from the latest stable release, while a source build from `main`
+can include newer changes. Run `moneyflow version` and check [Changelog](changelog.md).

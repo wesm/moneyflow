@@ -1,7 +1,8 @@
 # Changelog
 
-See what changed in each release on
-[GitHub Releases](https://github.com/wesm/moneyflow/releases). Each release lists its changes
-and its install files. Run `moneyflow version` to see which version you have.
+Read release notes and download binaries on
+[GitHub Releases](https://github.com/wesm/moneyflow/releases). Run `moneyflow version` to see
+which version you have installed.
 
-Coming from Python Moneyflow? Read [Moving to Go](../getting-started/transition.md).
+Coming from Python Moneyflow? Read
+[Moving from Python to Go](../getting-started/transition.md).

@@ -1,40 +1,47 @@
 # Export transactions
 
-Save your committed transactions as a Parquet, CSV, or SQLite file to analyze in other tools.
-Press `E` in the terminal application (TUI) or the browser, or choose **Export** in the browser.
-Exports contain financial data and are not encrypted. An export is not a profile backup.
+Export committed transactions to Parquet, CSV, or SQLite for analysis in spreadsheets, Python,
+SQL tools, or BI tools. Press `E` or click **Export** in the sidebar.
+
+Exports contain unencrypted financial data and are not restorable profile backups. To back up
+your full profile (including pending edits and credentials), see
+[Back up a profile](../config/caching.md#back-up-a-profile). To move a profile to another
+machine or Moneyflow version, use
+[JSONL profile transfer](../getting-started/transition.md#transfer-a-go-profile-with-jsonl).
 
 ## Choose a format
 
-| Format | Money and metadata |
+| Format | Contents and metadata |
 | --- | --- |
-| Parquet | Typed rows; metadata embedded in the file |
-| CSV | Exact decimal text and integer minor units; metadata in `#` comment lines |
-| SQLite | `transactions` table plus an `export_metadata` table |
+| Parquet | Typed columns with embedded file metadata |
+| CSV | Exact decimal text and integer minor units, with `#` comment metadata lines |
+| SQLite | `transactions` table and `export_metadata` table |
 
-Every format includes `amount`, `amount_minor`, `currency`, and `scale`. In CSV, a text value
-that looks like a spreadsheet formula, including a provider transaction ID, starts with an
-apostrophe. The apostrophe is export formatting; the saved data is unchanged. Money columns stay
-plain decimal numbers.
+Every format includes `amount`, `amount_minor`, `currency`, and `scale`. In CSV exports, text
+values that look like spreadsheet formulas (including provider transaction IDs) are prefixed
+with an apostrophe to prevent formula execution. Stored data is unchanged, and numeric money
+columns stay plain numbers.
 
 ## Choose what to include
 
-**Full** exports every committed transaction. **Filtered** exports the committed transactions
-that match the current search, period, filters, and drill-down. Pending edits and undone edits
-are left out; the file's metadata counts them. If nothing matches, Moneyflow writes no file.
+- **Full:** exports every committed transaction in the profile.
+- **Filtered:** exports committed transactions matching your current search, date period,
+  filters, and drill-down.
 
-An export reads one revision of the profile, so an edit made at the same time cannot mix into
-it. The metadata records the revision, time, scope, date range, provider kinds, and counts.
-Check the metadata as well as the rows before you share a file.
+Pending edits and undone edits are excluded; the export metadata records how many were left
+out. If no transactions match, Moneyflow writes no file.
 
-In the TUI, Tab switches between format and scope, the arrow keys change the choice, Enter
-exports, and Esc closes or cancels a running export. In the browser, pick a format and a scope,
-then choose **Export**.
+An export reads one profile revision atomically, so concurrent edits cannot mix into the file.
+Metadata records the revision, timestamp, scope, date range, provider kinds, and counts. Check
+both metadata and rows before sharing an export.
 
-## Find the file
+## Download or save the file
 
-The TUI saves the file in the profile's `exports/` directory and never overwrites an existing
-file. The browser downloads the file like any other download, and Moneyflow does not encrypt it.
+In the browser, pick a format and scope, then press Enter (when no button has focus) or click
+**Export**. Your browser downloads the unencrypted file directly, and the server deletes its
+temporary copy.
 
-Export does not change your transactions. To keep everything, including credentials and pending
-edits, make a [profile backup](../config/caching.md#back-up-a-profile) instead.
+MCP clients can also run [server-side exports](mcp.md#server-side-export), which save files to
+the profile's `exports/` directory on the server without overwriting existing files.
+
+Exporting never modifies your profile or contacts a provider.

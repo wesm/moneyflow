@@ -42,7 +42,7 @@ type IOStreams struct {
 	SignalContext SignalContext
 	// OpenAPIWriter overrides deterministic schema generation in command tests.
 	OpenAPIWriter openAPIWriter
-	// Now supplies command-boundary calendar time for initial date filters.
+	// Now supplies the time that commands record, and tests replace it.
 	Now func() time.Time
 }
 

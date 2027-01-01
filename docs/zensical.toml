@@ -1,7 +1,7 @@
 [project]
 site_name = "Moneyflow"
 site_url = "https://moneyflow.dev/docs/"
-site_description = "Review and refine your transactions in a browser, a terminal, or an MCP client, with local data and exact money."
+site_description = "Review and clean up your transactions in a browser, from an AI assistant (MCP), or from the command line, with local data and exact money."
 docs_dir = ".site-work/current/pages"
 site_dir = ".site-work/current/site"
 repo_url = "https://github.com/wesm/moneyflow"
@@ -17,7 +17,6 @@ nav = [
   ] },
   { "Interfaces" = [
     { "Web" = "guide/web.md" },
-    { "Terminal" = "getting-started/go.md" },
     { "MCP" = "guide/mcp.md" },
     { "Agents" = "guide/agents.md" },
   ] },
@@ -40,7 +39,6 @@ nav = [
   { "Configuration" = [
     { "Paths and web access" = "config/advanced.md" },
     { "Profiles, storage and refresh" = "config/caching.md" },
-    { "Themes" = "config/themes.md" },
   ] },
   { "Reference" = [
     { "Commands and configuration" = "reference/cli.md" },

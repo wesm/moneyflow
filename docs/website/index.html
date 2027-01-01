@@ -9,7 +9,7 @@
     </title>
     <meta
       name="description"
-      content="See where your money goes, fix merchants and categories in bulk, and commit changes only after you review them. Works in a browser or an AI assistant. Your data stays on your machine."
+      content="See where your money goes, fix merchants and categories in bulk, and commit changes only after you review them. Works in a browser, from an AI assistant, or from the command line. Your data stays on your machine."
     />
     <link rel="canonical" href="https://moneyflow.dev/" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
@@ -34,7 +34,8 @@
           <p class="lede">
             Moneyflow shows where your money goes and lets you fix merchants and
             categories hundreds of rows at a time. Nothing changes until you
-            review and commit. Use it in a browser or from an AI assistant.
+            review and commit. Use it in a browser, from an AI assistant, or
+            from the command line.
           </p>
           <div class="actions">
             <a class="button" href="#install">Install</a
@@ -65,8 +66,8 @@
           <div>
             <dt>See where your money goes</dt>
             <dd>
-              Total your spending by merchant, category, account or month. Open
-              any total to see the transactions behind it.
+              Total your spending by merchant, category, account, or month. Open
+              any total to inspect the transactions behind it.
             </dd>
           </div>
           <div>
@@ -93,8 +94,8 @@
           <div>
             <dt>Keep your data</dt>
             <dd>
-              Each profile is a SQLite file in <code>~/.moneyflow</code>. Export
-              to Parquet, CSV or SQLite whenever you like.
+              Each profile is a SQLite database in <code>~/.moneyflow</code>.
+              Export to Parquet, CSV, or SQLite whenever you like.
             </dd>
           </div>
           <div>
@@ -118,7 +119,8 @@
           <article class="card">
             <h3>Browser</h3>
             <p>
-              Charts and tables in a local browser tab, on a desktop or a phone.
+              Charts, tables, and full keyboard shortcuts in a local browser
+              tab, on desktop or mobile.
             </p>
             <pre><code>moneyflow web</code></pre>
             <a href="/docs/guide/web/">Web guide</a>
@@ -126,8 +128,8 @@
           <article class="card">
             <h3>Command line</h3>
             <p>
-              Connect accounts, import files and move profiles from a script or
-              over SSH.
+              Connect accounts, import files, and transfer profiles from a
+              script or over SSH.
             </p>
             <pre><code>moneyflow --help</code></pre>
             <a href="/docs/reference/cli/">Command reference</a>
@@ -206,15 +208,16 @@
         <div>
           <h2 id="try">Install and try the demo</h2>
           <p>
-            Moneyflow is one binary for Linux, macOS and Windows. The demo uses
+            Moneyflow is one binary for Linux, macOS, and Windows. The demo uses
             about 2,000 made-up transactions and needs no account. Demo edits
             disappear when you quit.
           </p>
           <p>
-            For Windows, manual downloads and checksums, see
+            For Windows, manual downloads, and checksums, see
             <a href="/docs/getting-started/installation/">Installation</a>.
             Coming from Python Moneyflow? Read
-            <a href="/docs/getting-started/transition/">Moving to Go</a> first.
+            <a href="/docs/getting-started/transition/">Moving from Python to Go</a>
+            first.
           </p>
         </div>
         <pre><code><span class="prompt">$</span> curl -fsSL https://github.com/wesm/moneyflow/releases/latest/download/install.sh -o install.sh

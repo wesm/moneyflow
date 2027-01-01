@@ -152,7 +152,7 @@ func persistentProfileOpenError(paths home.Paths, err error) error {
 		return fmt.Errorf(
 			"open profile: profile directory %q uses an incompatible preview schema; "+
 				"Moneyflow does not migrate preview profiles. Run moneyflow web "+
-				"(with the same --home if set) and choose Add profile to start fresh. "+
+				"(with the same MONEYFLOW_HOME if set) and choose Add profile to start fresh. "+
 				"Your existing profile and files will be kept: %w",
 			paths.Root,
 			err,

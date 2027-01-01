@@ -1,139 +1,136 @@
 # Import bank CSV files
 
-Import Chase credit-card CSV exports into a separate Moneyflow profile, then review and edit
-the transactions in the browser, the terminal, or an MCP client. Every edit commits locally;
-Moneyflow never writes to the bank. Reimporting a corrected or overlapping export keeps your
-committed edits and deletions.
+Import Chase credit-card CSV exports into a dedicated local Moneyflow profile, then review and
+clean up transactions in the browser or through MCP. Every edit commits locally and never
+writes to your bank. Reimporting overlapping or corrected CSV files preserves your committed
+edits and deletions.
 
-## What stays local?
+## What stays local
 
-All of it. Commits write only to the local profile. Moneyflow has no bank connection, stores no
-bank credentials, and refreshes only when you import again.
+Everything. Moneyflow makes no bank connection, stores no bank credentials, and updates the
+profile only when you run the import command again.
 
-## Import your files
+## Import your CSV files
 
-Importing starts from the command line. The browser and terminal **Add profile** lists have no
-bank CSV option, and there is no browser upload.
+Bank CSV profiles are created and updated from the command line. The browser's **Add profile**
+screen does not create bank CSV profiles or upload bank CSV files.
 
-1. List the available mappings:
+1. Confirm available mappings:
 
    ```bash
    moneyflow provider import list
    ```
 
-2. Import a file into a named CSV profile:
+2. Import a file or folder into a named CSV profile:
 
    ```bash
-   moneyflow provider import institution chase_credit ./Chase.csv --profile "Card imports" --account "Main card"
+   moneyflow provider import institution chase_credit ./Chase.csv \
+     --profile "Card imports" --account "Main card"
    ```
 
-3. Open the profile with the command the importer prints, such as
-   `moneyflow tui --profile profile_…`. You can also run `moneyflow web` and choose it in the
-   profile list, or pass its name or ID to `moneyflow mcp --profile`.
+3. Open the profile with the command printed at the end, such as
+   `moneyflow web --profile profile_…`, or pick it in `moneyflow web` or pass it to
+   `moneyflow mcp --profile`.
 
-`--profile` is required. An unused name creates a CSV profile; an existing name or ID must
-select a CSV profile, and the importer refuses other kinds. While it creates the profile, the
-importer holds the catalog lock until the first file is saved, so other profile commands can
-report busy. Rename the profile later with `moneyflow profile rename --profile "Card imports"
---name "Example Card"`.
+`--profile` is required. An unused name creates a new CSV profile; an existing name or ID must
+point to a CSV profile (other profile kinds are refused). While creating the profile, the
+command holds the catalog lock until the first file saves, so concurrent profile commands may
+report busy. Rename the profile anytime with
+`moneyflow profile rename --profile "Card imports" --name "Example Card"`.
 
-Use the same `--account` label for repeated exports from one card, and different labels for
-different cards. Without it, the label is `Chase Credit Card`. A blank label is an error. Labels
-are normalized for identity, so changing capitalization does not create a separate account.
+Reuse the same `--account` label for repeat imports from the same card, and use distinct labels
+for different cards. If omitted, `--account` defaults to `Chase Credit Card`. A blank label is
+rejected. Labels normalize for identity, so capitalization differences do not split an account.
 
-You can pass a directory instead of a file. Moneyflow walks it recursively and processes
-`Chase*.csv` files in sorted path order. A file you name directly can have any name. Symlinks
-are not followed. Each file commits separately: if a later file fails, earlier files stay
-imported, and the command reports their counts and exits with an error.
+Passing a directory walks it recursively in sorted path order and imports files matching
+`Chase*.csv` without following symlinks. A file passed directly can have any name. Each file
+commits independently: if a later file fails, earlier files remain imported and the command
+prints their counts before exiting with an error.
 
-## Edit the transactions
+## Edit imported transactions
 
-The browser and the terminal share the editing keys: `m` for merchant names, `c` for categories,
-`h` for report visibility, `x` to delete, and `w` to review and commit. See the
-[editing guide](editing.md) for selection, undo, and redo.
+Use the standard [editing workflow](editing.md): `m` for merchant, `c` for category, `h` to
+hide/show, `x` to delete, and `w` to review and commit.
 
-## What does the Chase mapping accept?
+## Accepted Chase columns
 
-`chase_credit` is the only built-in mapping. It reads:
+`chase_credit` is currently the only built-in mapping (custom mappings are not configurable):
 
-| Column | Use |
+| Column | Role |
 | --- | --- |
-| `Transaction Date` | Date, as `MM/DD/YYYY` |
-| `Description` | Merchant |
-| `Amount` | Signed USD amount with two decimal places; expenses are negative |
-| `Category` | Optional; missing categories become Uncategorized |
+| `Transaction Date` | Date in `MM/DD/YYYY` format |
+| `Description` | Merchant name |
+| `Amount` | Signed USD amount with two decimal places (expenses are negative) |
+| `Category` | Optional; blank becomes **Uncategorized** |
 | `Memo` | Optional notes |
-| `Post Date`, `Type` | Kept as metadata when present |
+| `Post Date`, `Type` | Stored as metadata when present |
 
-Amounts must be exact; values that need rounding are rejected. Custom mappings are not
-configurable.
+Amounts must parse exactly; values requiring rounding are rejected.
 
-## What happens when I import again?
+## Reimport overlapping or corrected files
 
-Run the same command to refresh the profile. An unchanged file that imported cleanly before
-does not change the profile. `--force` processes it again but does not override local edits.
+Re-run the same import command to bring in newer exports. An unchanged file that previously
+imported cleanly does nothing; add `--force` to reparse it without overwriting local edits.
 
-Overlapping exports share a transaction when the account, date, signed amount, currency, scale,
-and trimmed merchant text match. Category, notes, and filename do not define a transaction.
-Identical purchases within one file stay distinct: the first occurrence matches the first
-occurrence in another file, the second matches the second, and so on. Without bank transaction
-IDs, Moneyflow cannot tell apart identical purchases that appear separately in different files.
-Review those cases yourself.
+Overlapping exports match a transaction when account, date, signed amount, currency, scale, and
+trimmed merchant text all match. Category, notes, and filename do not define identity. Repeated
+identical purchases inside one file match by occurrence order (first to first, second to
+second). Because Chase CSVs lack bank transaction IDs, Moneyflow cannot distinguish identical
+purchases that appear separately across different files; review those cases manually.
 
-When you replace an imported file with a corrected export:
+When replacing an imported file with a corrected version:
 
-- Rows with the same source identity keep their IDs. Source category changes respect committed
-  local overrides; notes and metadata remain source-owned.
-- Changing the source merchant, date, amount, or account creates a new identity and a new
-  transaction. Local merchant edits do not change source identity. Edited originals can remain
-  beside the corrected rows, as described below.
-- A missing, unedited transaction is removed only when no other imported file still contains
-  it. If it returns later, Moneyflow restores its original ID.
-- Missing transactions with local merchant or category edits, hidden state, or active pending
-  edits are kept. The summary warns about possible duplicates. Moneyflow does not guess which
-  replacement row should inherit those edits.
-- Transactions you deleted and committed stay deleted when reimported.
+- Rows with matching source identity keep their local IDs. Committed local category overrides
+  stay intact; notes and metadata update from the file.
+- Changing source merchant, date, amount, or account creates a new identity and transaction.
+  Local merchant renames do not alter source identity.
+- A removed, unedited row is deleted only when no other imported file still contains it. If it
+  reappears later, Moneyflow restores its original ID.
+- Removed rows with local merchant/category edits, hidden state, or active pending edits are
+  retained, and the summary warns you to check for duplicates instead of guessing which new row
+  should inherit those edits.
+- Committed deletions stay deleted on reimport.
 
-File identity includes the absolute path, the mapping, and the normalized account label. Moving
-or renaming a file, or importing it from another path on another computer, creates a new file
-identity. Overlapping transactions still match, but the old file's claims remain; the new file
-cannot remove transactions on behalf of the old one.
+File identity combines the absolute path, mapping, and normalized account label. Moving or
+renaming a file (or importing from a different path on another computer) creates a new file
+identity: overlapping rows still match, but the old file's claims remain so the new path cannot
+retire rows on the old file's behalf.
 
-Active pending edits are kept. A processed import can discard inactive redo operations; the
-summary reports the count.
+Active pending edits stay intact across imports. Reprocessing a file can discard inactive redo
+steps; the summary reports the discarded count.
 
-## What if a file contains errors?
+## Errors and limits
 
-An invalid date, merchant, category, or amount skips that row. The report names its file,
-record, column, and reason without echoing its values. Valid rows still import. A file with
-skipped rows never removes earlier rows, and is retried even when its bytes are unchanged.
+A row with an invalid date, merchant, category, or amount is skipped. The summary prints the
+file, record number, column, and reason without echoing transaction values. Valid rows in the
+same file still import. A file with skipped rows never removes earlier rows and is retried on
+the next run even if unchanged.
 
-Missing required headers, duplicate headers, malformed CSV, invalid UTF-8, I/O failures, and
-exceeded limits fail the whole file without saving a partial snapshot. A valid header with no
-data rows initializes an empty CSV profile. It can also remove unedited rows from an earlier
-clean version of the same file.
+Missing required headers, duplicate headers, malformed CSV, invalid UTF-8, I/O errors, or
+exceeded limits fail the whole file without saving partial state. A valid header with zero data
+rows creates an empty CSV profile (or removes unedited rows from a previous clean import of the
+same file).
 
 | Limit | Maximum |
 | --- | --- |
 | Files per run | 256 |
-| Data records per run, including skipped rows | 1,000,000 |
+| Data records per run (including skipped rows) | 1,000,000 |
 | Columns | 128 |
 | Bytes per file | 64 MiB |
 | Bytes per run | 512 MiB |
 | Bytes per logical CSV record | 1 MiB |
 | Bytes per field | 16 KiB |
 
-If Moneyflow refuses the data folder because it holds Python app files, see
-[moving Python data](../getting-started/transition.md#move-python-data-out-of-moneyflow).
+If Moneyflow refuses your data folder because it contains Python files, see
+[Move Python data out of `~/.moneyflow`](../getting-started/transition.md#move-python-data-out-of-moneyflow).
 
-## Move a CSV profile to another installation
+## Move a CSV profile
 
 Use [JSONL profile transfer](../getting-started/transition.md#transfer-a-go-profile-with-jsonl),
-not transaction export. It keeps the source identities, latest file records, file-to-row links,
-local override flags, and deletion records that repeat imports need. It does not keep a log of
-every import attempt. JSONL has its own combined-record limit, which counts these records as
-well as transactions.
+not transaction export. JSONL preserves source identities, latest file records, file-to-row
+links, local override flags, and deletion records needed by future reimports (it omits
+historical import logs). JSONL's 1,000,000-record cap counts these source and file records
+alongside transactions.
 
-The Python source exporter is not built yet. Reimporting Python's original bank files does not
-transfer Python-only edits or deletions; keep the old data until that bridge exists and has
-been checked.
+A Python-to-Go exporter is not built yet. Reimporting original CSV files in Go does not carry
+over Python-only edits or deletions; keep your Python data until you finish verifying.

@@ -1,7 +1,6 @@
 {
   "current": [
     "index.md",
-    "getting-started/go.md",
     "guide/mcp.md",
     "guide/agents.md",
     "architecture/index.md",
@@ -38,7 +37,6 @@
     "categories.md",
     "config/advanced.md",
     "config/caching.md",
-    "config/themes.md",
     "reference/changelog.md",
     "reference/faq.md"
   ],
@@ -52,7 +50,8 @@
     "categories": "/docs/categories/",
     "config/advanced": "/docs/config/advanced/",
     "config/caching": "/docs/config/caching/",
-    "config/themes": "/docs/config/themes/",
+    "config/themes": "/docs/guide/web/",
+    "getting-started/go": "/docs/guide/web/",
     "getting-started/installation": "/docs/getting-started/installation/",
     "getting-started/quickstart": "/docs/getting-started/quickstart/",
     "guide/amazon-mode": "/docs/guide/amazon-mode/",

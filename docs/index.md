@@ -1,47 +1,51 @@
 # Moneyflow
 
-Moneyflow shows where your money goes and lets you clean up merchants and categories in bulk.
-Edits wait until you review and commit them. Use it in a browser, in a terminal, or from an AI
-assistant through MCP. All three open the same profiles and share the same pending edits.
+Moneyflow is a local app for reviewing and cleaning up personal finance transactions. Group
+spending, fix merchants and categories in bulk, and review every edit before committing it. Use
+it in a browser, from an AI assistant through the Model Context Protocol (MCP), or from the
+command line. All three open the same profiles and share the same pending edits.
 
-- Your data stays in a SQLite profile on your machine.
-- Monarch and YNAB receive your edits only after you commit them. Amazon, bank CSV, and
+- Your data stays in a SQLite database on your machine.
+- Monarch and YNAB receive edits only after you review and commit them. Amazon, bank CSV, and
   SimpleFIN edits stay local.
-- Amounts are exact integers in each currency's smallest unit, so totals never pick up
-  rounding errors.
+- Every amount is stored as an exact integer in the currency's smallest unit, so totals never
+  pick up rounding errors.
 
-## Get started
+## Start here
 
 1. [Install Moneyflow](getting-started/installation.md).
-2. [Try the demo, then add your data](getting-started/quickstart.md).
-3. Coming from Python Moneyflow? Read [moving to Go](getting-started/transition.md) first.
+2. [Follow the quick start](getting-started/quickstart.md) to try the demo and add your data.
+3. Coming from Python Moneyflow? Read [Moving from Python to Go](getting-started/transition.md)
+   first.
 
-## Pick an interface
+## Ways to use Moneyflow
 
-| Interface | Start it | Guide |
+| Interface | Command | Guide |
 | --- | --- | --- |
 | Browser | `moneyflow web` | [Web interface](guide/web.md) |
-| Terminal | `moneyflow tui` | [Terminal interface](getting-started/go.md) |
+| Command line | `moneyflow --help` | [Command reference](reference/cli.md) |
 | AI assistant | `moneyflow mcp --profile "Example Profile"` | [MCP server](guide/mcp.md) |
 
-## Find a task
+## Common tasks
 
 - Connect [Monarch Money](guide/monarch.md), [YNAB](guide/ynab.md), or
   [SimpleFIN](guide/simplefin.md) (experimental).
-- Import [Amazon orders](guide/amazon-mode.md) and match them to bank charges.
-- Import [Chase bank CSV files](guide/bank-csv.md).
-- [Find transactions](guide/navigation.md), [edit them](guide/editing.md), or
-  [export them](guide/export.md).
-- Look up a [command or flag](reference/cli.md).
-- [Build Moneyflow and contribute](development/developing.md).
+- Import [Amazon order history](guide/amazon-mode.md) and match bank charges to products.
+- Import [Chase credit-card CSV files](guide/bank-csv.md).
+- [Navigate and search](guide/navigation.md), [edit transactions](guide/editing.md), or
+  [export data](guide/export.md).
+- Look up [keyboard shortcuts](guide/keyboard-shortcuts.md) or
+  [commands and flags](reference/cli.md).
+- [Build and test Moneyflow](development/developing.md) or read the
+  [architecture reference](architecture/index.md).
 
-## For agents
+## For AI agents
 
-Start with [Use Moneyflow with an agent](guide/agents.md). It covers MCP setup, safe commands,
-and what an agent must not do.
+Read [Use Moneyflow with an agent](guide/agents.md) for MCP setup, scriptable commands, and
+safety rules.
 
-Every page is also published as Markdown. Replace the trailing `/` with `.md`:
-`https://moneyflow.dev/docs/guide/web/` becomes `https://moneyflow.dev/docs/guide/web.md`.
-Section front pages keep their file name: this page is `https://moneyflow.dev/docs/index.md`,
-and `/docs/architecture/` is `/docs/architecture/index.md`. `https://moneyflow.dev/llms.txt`
-lists every page.
+Every documentation page has a Markdown copy at its source path. Replace the trailing `/` with
+`.md`: `https://moneyflow.dev/docs/guide/web/` is `https://moneyflow.dev/docs/guide/web.md`.
+Section index pages keep `index.md`: this page is `https://moneyflow.dev/docs/index.md`, and
+`/docs/architecture/` is `/docs/architecture/index.md`.
+[`https://moneyflow.dev/llms.txt`](https://moneyflow.dev/llms.txt) lists every page.
