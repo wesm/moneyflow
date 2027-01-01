@@ -1,5 +1,7 @@
 package app
 
+import "slices"
+
 // ActionID identifies one renderer-neutral application action.
 type ActionID string
 
@@ -114,7 +116,6 @@ const (
 // ActionDefinition is shared by action routing, help, and capabilities.
 type ActionDefinition struct {
 	ID          ActionID
-	Keys        []string
 	KeyDisplay  string
 	Description string
 	Category    string
@@ -123,73 +124,65 @@ type ActionDefinition struct {
 }
 
 var readOnlyActions = []ActionDefinition{
-	{ActionCursorUp, []string{"up", "k"}, "↑/k", "Move cursor up", "", ScopeCursor, true},
-	{ActionCursorDown, []string{"down", "j"}, "↓/j", "Move cursor down", "", ScopeCursor, true},
-	{ActionCursorHome, []string{"home", "T"}, "Home/T", "Move to first row", "Views", ScopeCursor, true},
-	{ActionCursorEnd, []string{"end", "B"}, "End/B", "Move to last row", "Views", ScopeCursor, true},
-	{ActionCursorPageUp, []string{"pgup"}, "PgUp", "Move up one page", "Views", ScopeCursor, true},
-	{ActionCursorPageDown, []string{"pgdown"}, "PgDn", "Move down one page", "Views", ScopeCursor, true},
-	{ActionCycleGrouping, []string{"g"}, "g", "Cycle grouping (Merchant→Category→Group→Account→Time)", "Views", ScopeAnalytical, true},
-	{ActionSetGrouping, []string{"1", "2", "3", "4", "5"}, "1-5", "Group by Merchant, Category, Group, Account, or Time", "Views", ScopeAnalytical, true},
-	{ActionSetSubGrouping, nil, "", "Break down the drilled rows by a dimension", "", ScopeAnalytical, true},
-	{ActionSetCurrency, nil, "", "Show one currency", "", ScopeAnalytical, true},
-	{ActionShowDetail, []string{"d"}, "d", "View all transactions (detail view)", "Views", ScopeAnalytical, true},
-	{ActionFindDuplicates, []string{"D"}, "D", "Find duplicate transactions", "Views", ScopeAnalytical, true},
-	{ActionSwitchAccounts, []string{"A"}, "A", "View account aggregation (direct)", "Views", ScopeAnalytical, true},
-	{ActionDrill, []string{"enter"}, "enter", "Drill down into selected item", "Views", ScopeAnalytical, true},
-	{ActionBack, []string{"esc"}, "esc", "Go back (restores cursor and sort preferences)", "Views", ScopeAnalytical, true},
-	{ActionBackTo, nil, "", "Return to a breadcrumb level", "Views", ScopeAnalytical, true},
-	{ActionChooseTime, []string{"p"}, "p", "Choose a year, month, day, or all time", "Time", ScopeOverlay, true},
-	{ActionToggleTime, []string{"t"}, "t", "Group by time / cycle Year→Month→Day", "Time", ScopeAnalytical, true},
-	{ActionClearTime, []string{"a"}, "a", "Clear time period selection", "Time", ScopeAnalytical, true},
-	{ActionPreviousPeriod, []string{"left"}, "←", "Previous time period (when drilled into time)", "Time", ScopeAnalytical, true},
-	{ActionNextPeriod, []string{"right"}, "→", "Next time period (when drilled into time)", "Time", ScopeAnalytical, true},
-	{ActionSetPeriod, nil, "", "Set the time period", "", ScopeAnalytical, true},
-	{ActionCycleSort, []string{"s"}, "s", "Toggle sort field (count/amount/date)", "Sorting", ScopeAnalytical, true},
-	{ActionReverseSort, []string{"v"}, "v", "Reverse sort direction", "Sorting", ScopeAnalytical, true},
-	{ActionSetSort, nil, "", "Sort by a column", "", ScopeAnalytical, true},
-	{ActionShowInfo, []string{"i"}, "i", "Show transaction info/details", "Actions", ScopeOverlay, true},
-	{ActionEditMerchant, []string{"m"}, "m", "Edit merchant name (or bulk rename)", "Actions", ScopeAnalytical, false},
-	{ActionEditCategory, []string{"c"}, "c", "Change category (or bulk change)", "Actions", ScopeAnalytical, false},
-	{ActionManageCategories, []string{"C"}, "C", "Manage categories (create, rename, move, merge, delete)", "Actions", ScopeOverlay, false},
-	{ActionManageGroups, []string{"G"}, "G", "Manage category groups (create, rename, merge, delete)", "Actions", ScopeOverlay, false},
-	{ActionToggleHidden, []string{"h"}, "h", "Toggle hide from reports", "Actions", ScopeAnalytical, false},
-	{ActionDeleteTransaction, []string{"x"}, "x", "Delete transaction (with confirmation)", "Actions", ScopeAnalytical, true},
-	{ActionToggleSelection, []string{"space"}, "space", "Toggle selection (for bulk operations)", "Actions", ScopeSelection, true},
-	{ActionToggleSelectAll, []string{"ctrl+a"}, "ctrl+a", "Select all / Deselect all (toggle)", "Actions", ScopeSelection, true},
-	{ActionOpenFilters, []string{"f"}, "f", "Show filter options", "Filters", ScopeOverlay, true},
-	{ActionOpenSearch, []string{"/"}, "/", "Search transactions", "Filters", ScopeOverlay, true},
-	{ActionReviewChanges, []string{"w"}, "w", "Review and commit pending changes", "System", ScopeOverlay, false},
-	{ActionExport, []string{"E"}, "E", "Export transactions", "System", ScopeOverlay, true},
-	{ActionUndo, []string{"u"}, "u", "Undo most recent pending edit", "System", ScopeAnalytical, false},
-	{ActionRedo, []string{"U"}, "U", "Redo most recent undone edit", "System", ScopeAnalytical, false},
-	{ActionRefreshProvider, []string{"r"}, "r", "Refresh provider data", "System", ScopeAnalytical, false},
-	{ActionRefreshProviderHistory, []string{"R"}, "R", "Refresh complete provider history (Monarch)", "System", ScopeAnalytical, false},
-	{ActionOpenHelp, []string{"?"}, "?", "Show this help screen", "System", ScopeOverlay, true},
-	{ActionApplySearch, nil, "", "Apply committed search", "", ScopeAnalytical, true},
-	{ActionApplyFilters, nil, "", "Apply staged filters", "", ScopeAnalytical, true},
+	{ActionCursorUp, "↑/k", "Move cursor up", "", ScopeCursor, true},
+	{ActionCursorDown, "↓/j", "Move cursor down", "", ScopeCursor, true},
+	{ActionCursorHome, "Home/T", "Move to first row", "Views", ScopeCursor, true},
+	{ActionCursorEnd, "End/B", "Move to last row", "Views", ScopeCursor, true},
+	{ActionCursorPageUp, "PgUp", "Move up one page", "Views", ScopeCursor, true},
+	{ActionCursorPageDown, "PgDn", "Move down one page", "Views", ScopeCursor, true},
+	{ActionCycleGrouping, "g", "Cycle grouping (Merchant→Category→Group→Account→Time)", "Views", ScopeAnalytical, true},
+	{ActionSetGrouping, "1-5", "Group by Merchant, Category, Group, Account, or Time", "Views", ScopeAnalytical, true},
+	{ActionSetSubGrouping, "", "Break down the drilled rows by a dimension", "", ScopeAnalytical, true},
+	{ActionSetCurrency, "", "Show one currency", "", ScopeAnalytical, true},
+	{ActionShowDetail, "d", "View all transactions (detail view)", "Views", ScopeAnalytical, true},
+	{ActionFindDuplicates, "D", "Find duplicate transactions", "Views", ScopeAnalytical, true},
+	{ActionSwitchAccounts, "A", "View account aggregation (direct)", "Views", ScopeAnalytical, true},
+	{ActionDrill, "enter", "Drill down into selected item", "Views", ScopeAnalytical, true},
+	{ActionBack, "esc", "Go back (restores cursor and sort preferences)", "Views", ScopeAnalytical, true},
+	{ActionBackTo, "", "Return to a breadcrumb level", "Views", ScopeAnalytical, true},
+	{ActionChooseTime, "p", "Choose a year, month, day, or all time", "Time", ScopeOverlay, true},
+	{ActionToggleTime, "t", "Group by time / cycle Year→Month→Day", "Time", ScopeAnalytical, true},
+	{ActionClearTime, "a", "Clear time period selection", "Time", ScopeAnalytical, true},
+	{ActionPreviousPeriod, "←", "Previous time period (when drilled into time)", "Time", ScopeAnalytical, true},
+	{ActionNextPeriod, "→", "Next time period (when drilled into time)", "Time", ScopeAnalytical, true},
+	{ActionSetPeriod, "", "Set the time period", "", ScopeAnalytical, true},
+	{ActionCycleSort, "s", "Toggle sort field (count/amount/date)", "Sorting", ScopeAnalytical, true},
+	{ActionReverseSort, "v", "Reverse sort direction", "Sorting", ScopeAnalytical, true},
+	{ActionSetSort, "", "Sort by a column", "", ScopeAnalytical, true},
+	{ActionShowInfo, "i", "Show transaction info/details", "Actions", ScopeOverlay, true},
+	{ActionEditMerchant, "m", "Edit merchant name (or bulk rename)", "Actions", ScopeAnalytical, false},
+	{ActionEditCategory, "c", "Change category (or bulk change)", "Actions", ScopeAnalytical, false},
+	{ActionManageCategories, "C", "Manage categories (create, rename, move, merge, delete)", "Actions", ScopeOverlay, false},
+	{ActionManageGroups, "G", "Manage category groups (create, rename, merge, delete)", "Actions", ScopeOverlay, false},
+	{ActionToggleHidden, "h", "Toggle hide from reports", "Actions", ScopeAnalytical, false},
+	{ActionDeleteTransaction, "x", "Delete transaction (with confirmation)", "Actions", ScopeAnalytical, true},
+	{ActionToggleSelection, "space", "Toggle selection (for bulk operations)", "Actions", ScopeSelection, true},
+	{ActionToggleSelectAll, "ctrl+a", "Select all / Deselect all (toggle)", "Actions", ScopeSelection, true},
+	{ActionOpenFilters, "f", "Show filter options", "Filters", ScopeOverlay, true},
+	{ActionOpenSearch, "/", "Search transactions", "Filters", ScopeOverlay, true},
+	{ActionReviewChanges, "w", "Review and commit pending changes", "System", ScopeOverlay, false},
+	{ActionExport, "E", "Export transactions", "System", ScopeOverlay, true},
+	{ActionUndo, "u", "Undo most recent pending edit", "System", ScopeAnalytical, false},
+	{ActionRedo, "U", "Redo most recent undone edit", "System", ScopeAnalytical, false},
+	{ActionRefreshProvider, "r", "Refresh provider data", "System", ScopeAnalytical, false},
+	{ActionRefreshProviderHistory, "R", "Refresh complete provider history (Monarch)", "System", ScopeAnalytical, false},
+	{ActionOpenHelp, "?", "Show this help screen", "System", ScopeOverlay, true},
+	{ActionApplySearch, "", "Apply committed search", "", ScopeAnalytical, true},
+	{ActionApplyFilters, "", "Apply staged filters", "", ScopeAnalytical, true},
 }
 
-// ReadOnlyActions returns the ordered action registry with no shared mutable slices.
+// ReadOnlyActions returns a copy of the ordered action registry.
 func ReadOnlyActions() []ActionDefinition {
-	actions := make([]ActionDefinition, len(readOnlyActions))
-	for index, definition := range readOnlyActions {
-		actions[index] = definition
-		actions[index].Keys = append([]string(nil), definition.Keys...)
-	}
-	return actions
+	return slices.Clone(readOnlyActions)
 }
 
-// ActionByID returns a defensively copied registry entry.
+// ActionByID returns one registry entry.
 func ActionByID(id ActionID) (ActionDefinition, bool) {
-	if id == "" {
+	index := slices.IndexFunc(readOnlyActions, func(definition ActionDefinition) bool {
+		return definition.ID == id
+	})
+	if index < 0 {
 		return ActionDefinition{}, false
 	}
-	for _, definition := range readOnlyActions {
-		if definition.ID == id {
-			definition.Keys = append([]string(nil), definition.Keys...)
-			return definition, true
-		}
-	}
-	return ActionDefinition{}, false
+	return readOnlyActions[index], true
 }
