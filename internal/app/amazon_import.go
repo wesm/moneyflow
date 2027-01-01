@@ -168,7 +168,10 @@ func BuildAmazonImportPlan(
 	if err != nil {
 		return store.AmazonImportPlan{}, err
 	}
-	committedChanged := !reflect.DeepEqual(state.Snapshot.Committed, committed)
+	committedChanged := !equivalentCommitted(state.Snapshot.Committed, committed)
+	if !committedChanged {
+		committed = state.Snapshot.Committed
+	}
 	rebased := profilereplay.ProviderRebaseResult{}
 	if state.Settings == nil && len(state.Snapshot.Committed.Transactions) == 0 &&
 		len(state.Snapshot.Journal) == 0 {
@@ -600,9 +603,6 @@ func amazonMerchantValues(values map[domain.EntityID]domain.Merchant) []domain.M
 	return result
 }
 func amazonTransactionValues(values map[domain.EntityID]domain.TransactionRecord) []domain.TransactionRecord {
-	if len(values) == 0 {
-		return nil // as loaded, so an import that changes nothing compares equal
-	}
 	result := make([]domain.TransactionRecord, 0, len(values))
 	for _, value := range values {
 		result = append(result, value)
@@ -638,6 +638,18 @@ func amazonAllocationValues(values map[string]store.LabelAllocation) []store.Lab
 	})
 	return result
 }
+
+// equivalentCommitted ignores the difference between a nil and an empty list: an empty one loads
+// as nil, but an import builds it empty.
+func equivalentCommitted(left, right domain.CommittedProfile) bool {
+	return equivalentAppSlice(left.Accounts, right.Accounts) &&
+		equivalentAppSlice(left.Merchants, right.Merchants) &&
+		equivalentAppSlice(left.Groups, right.Groups) &&
+		equivalentAppSlice(left.Categories, right.Categories) &&
+		equivalentAppSlice(left.Transactions, right.Transactions) &&
+		equivalentAppSlice(left.ExternalIdentities, right.ExternalIdentities)
+}
+
 func equivalentAppSlice[T any](left, right []T) bool {
 	return (len(left) == 0 && len(right) == 0) || reflect.DeepEqual(left, right)
 }
